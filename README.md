@@ -107,11 +107,11 @@ fake agent, and the Go tests use stand-in Places and OpenStreetMap APIs.
   with a real user store before exposing the gateway anywhere public.
 - Conversation history is kept in the agent's memory, per session, and is lost
   when the agent restarts.
-- OpenStreetMap's Nominatim and Overpass services are free public services
-  with usage policies (Nominatim allows at most one request per second). For
-  anything beyond light use, set `OSM_USER_AGENT` to identify your app with
-  contact details, or run your own instances.
-- `GOOGLE_PLACES_API_URL`, `OSM_NOMINATIM_URL` and `OSM_OVERPASS_URL` point the
-  MCP server at other API URLs (used by tests; leave them unset normally).
+- The free search uses OpenStreetMap's Nominatim service, which allows at most
+  one request per second (each search makes two or three). For anything beyond
+  light use, set `OSM_USER_AGENT` to identify your app with contact details, or
+  run your own Nominatim.
+- `GOOGLE_PLACES_API_URL` and `OSM_NOMINATIM_URL` point the MCP server at other
+  API URLs (used by tests; leave them unset normally).
 - The web client's **Search** page still shows built-in sample data; only the
   **Chat** page talks to the backend.

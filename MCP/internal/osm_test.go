@@ -4,138 +4,195 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
-	"sync/atomic"
+	"sync"
 	"testing"
 
 	"github.com/mark3labs/mcp-go/mcp"
 )
 
-// fakeOSM stands in for Nominatim and Overpass.
-type fakeOSM struct {
-	server         *httptest.Server
-	geocodeCalls   atomic.Int32
-	lastQuery      string
-	lastUserAgent  string
-	geocodeResults string
+// fakeNominatim stands in for Nominatim's /search endpoint.
+type fakeNominatim struct {
+	server *httptest.Server
+
+	mu         sync.Mutex
+	requests   []url.Values
+	userAgents []string
+	places     map[string]string // q -> geocode JSON
 }
 
-func newFakeOSM(t *testing.T) *fakeOSM {
-	f := &fakeOSM{geocodeResults: `[{"lat":"47.6038","lon":"-122.3301","display_name":"Seattle"}]`}
-	mux := http.NewServeMux()
-	mux.HandleFunc("/search", func(w http.ResponseWriter, r *http.Request) {
-		f.geocodeCalls.Add(1)
-		f.lastUserAgent = r.Header.Get("User-Agent")
-		w.Write([]byte(f.geocodeResults))
-	})
-	mux.HandleFunc("/interpreter", func(w http.ResponseWriter, r *http.Request) {
-		r.ParseForm()
-		f.lastQuery = r.PostForm.Get("data")
-		w.Write([]byte(`{"elements":[
-			{"type":"node","id":1,"lat":47.61,"lon":-122.33,"tags":{"amenity":"restaurant","name":"Pasta Place","cuisine":"italian;pizza","addr:housenumber":"12","addr:street":"Pike St","addr:city":"Seattle","opening_hours":"Mo-Su 11:00-22:00","website":"https://pasta.example"}},
-			{"type":"way","id":2,"center":{"lat":47.62,"lon":-122.34},"tags":{"amenity":"restaurant","name":"Trattoria Two","cuisine":"italian"}},
-			{"type":"node","id":3,"lat":47.6,"lon":-122.3,"tags":{"amenity":"restaurant"}}
-		]}`))
-	})
-	f.server = httptest.NewServer(mux)
+const seattleGeocode = `[{"osm_type":"relation","osm_id":237385,"lat":"47.6038","lon":"-122.3301","name":"Seattle","category":"boundary","type":"administrative","boundingbox":["47.48","47.73","-122.46","-122.22"]}]`
+
+// Nearby list: an Italian place, a Thai place, an unnamed place, and a shop.
+const nearbyRestaurants = `[
+ {"osm_type":"node","osm_id":1,"lat":"47.61","lon":"-122.33","name":"Pasta Place","category":"amenity","type":"restaurant",
+  "address":{"house_number":"12","road":"Pike Street","city":"Seattle","postcode":"98101"},
+  "extratags":{"cuisine":"italian;pizza","opening_hours":"Mo-Su 11:00-22:00","website":"https://pasta.example"}},
+ {"osm_type":"node","osm_id":2,"lat":"47.60","lon":"-122.32","name":"Thai Garden","category":"amenity","type":"restaurant","extratags":{"cuisine":"thai"}},
+ {"osm_type":"node","osm_id":3,"lat":"47.60","lon":"-122.32","name":"","category":"amenity","type":"restaurant"},
+ {"osm_type":"node","osm_id":4,"lat":"47.60","lon":"-122.32","name":"Italian Grocer","category":"shop","type":"deli","extratags":{"cuisine":"italian"}}
+]`
+
+// Free-text "italian restaurant" list: one already found nearby, one new.
+const italianByText = `[
+ {"osm_type":"node","osm_id":1,"lat":"47.61","lon":"-122.33","name":"Pasta Place","category":"amenity","type":"restaurant","extratags":{"cuisine":"italian"}},
+ {"osm_type":"way","osm_id":9,"lat":"47.66","lon":"-122.35","name":"Trattoria Nine","category":"amenity","type":"restaurant","extratags":{"cuisine":"italian"}}
+]`
+
+func newFakeNominatim(t *testing.T) *fakeNominatim {
+	f := &fakeNominatim{places: map[string]string{"Seattle": seattleGeocode}}
+	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		f.mu.Lock()
+		f.requests = append(f.requests, q)
+		f.userAgents = append(f.userAgents, r.Header.Get("User-Agent"))
+		f.mu.Unlock()
+		switch {
+		case q.Get("amenity") != "":
+			w.Write([]byte(nearbyRestaurants))
+		case q.Get("q") == "italian restaurant":
+			w.Write([]byte(italianByText))
+		case f.places[q.Get("q")] != "":
+			w.Write([]byte(f.places[q.Get("q")]))
+		default:
+			w.Write([]byte(`[]`))
+		}
+	}))
 	t.Cleanup(f.server.Close)
 	return f
 }
 
-func (f *fakeOSM) client() *OSMClient {
+func (f *fakeNominatim) client() *OSMClient {
 	c := NewOSMClient()
 	c.NominatimURL = f.server.URL
-	c.OverpassURL = f.server.URL + "/interpreter"
+	c.MinInterval = 0
 	return c
 }
 
-func TestOSMSearchRestaurants(t *testing.T) {
-	f := newFakeOSM(t)
-	places, err := f.client().SearchRestaurants(context.Background(), "Seattle", "Italian", "", 0, 0)
+func names(places []OSMPlace) []string {
+	out := []string{}
+	for _, p := range places {
+		out = append(out, p.Name)
+	}
+	return out
+}
+
+func TestOSMSearchWithCuisine(t *testing.T) {
+	f := newFakeNominatim(t)
+	places, err := f.client().SearchRestaurants(context.Background(), "Seattle", " Italian ", "", 0, 0)
 	if err != nil {
-		t.Fatalf("SearchRestaurants: %v", err)
+		t.Fatal(err)
 	}
 
-	// The unnamed place is dropped; the way uses its centre point.
-	if len(places) != 2 {
-		t.Fatalf("got %d places, want 2: %+v", len(places), places)
+	// Nearby Italian match first, then the new free-text match; the Thai place,
+	// the unnamed place, the shop and the duplicate are left out.
+	if got := names(places); strings.Join(got, "|") != "Pasta Place|Trattoria Nine" {
+		t.Fatalf("got %v", got)
 	}
 	p := places[0]
-	if p.Name != "Pasta Place" || p.Address != "12 Pike St, Seattle" || p.Cuisine != "italian, pizza" {
-		t.Errorf("unexpected first place: %+v", p)
+	if p.Address != "12 Pike Street, Seattle, 98101" || p.Cuisine != "italian, pizza" ||
+		p.OpeningHours != "Mo-Su 11:00-22:00" || p.Website != "https://pasta.example" {
+		t.Errorf("details not mapped: %+v", p)
 	}
-	if p.OSMURL != "https://www.openstreetmap.org/node/1" {
-		t.Errorf("OSMURL = %q", p.OSMURL)
-	}
-	if places[1].Lat != 47.62 || places[1].OSMURL != "https://www.openstreetmap.org/way/2" {
-		t.Errorf("way not mapped from its centre: %+v", places[1])
+	if places[1].OSMURL != "https://www.openstreetmap.org/way/9" {
+		t.Errorf("OSMURL = %q", places[1].OSMURL)
 	}
 
-	// The query searches around the geocoded point, with the cuisine filter and defaults.
-	for _, want := range []string{`["cuisine"~"italian",i]`, "around:2000,47.603800,-122.330100", "out center 10;"} {
-		if !strings.Contains(f.lastQuery, want) {
-			t.Errorf("Overpass query %q is missing %q", f.lastQuery, want)
-		}
+	if len(f.requests) != 3 {
+		t.Fatalf("want geocode + nearby + free-text requests, got %d", len(f.requests))
 	}
-	if f.lastUserAgent != DefaultOSMUserAgent {
-		t.Errorf("User-Agent = %q, Nominatim requires an identifying one", f.lastUserAgent)
+	nearby, byText := f.requests[1], f.requests[2]
+	if nearby.Get("amenity") != "restaurant" || nearby.Get("bounded") != "1" || nearby.Get("extratags") != "1" {
+		t.Errorf("nearby request: %v", nearby)
+	}
+	// Nearby uses the 2 km default radius; free text uses the whole city's box.
+	if !strings.HasPrefix(nearby.Get("viewbox"), "-122.35") {
+		t.Errorf("nearby viewbox should be about 2 km around the centre: %s", nearby.Get("viewbox"))
+	}
+	if byText.Get("viewbox") != "-122.460000,47.730000,-122.220000,47.480000" {
+		t.Errorf("free-text viewbox should be the city's bounding box: %s", byText.Get("viewbox"))
+	}
+	for _, ua := range f.userAgents {
+		if ua != DefaultOSMUserAgent {
+			t.Errorf("User-Agent = %q; Nominatim requires an identifying one", ua)
+		}
 	}
 }
 
-func TestOSMGeocodeCachesAndAcceptsCoordinates(t *testing.T) {
-	f := newFakeOSM(t)
+func TestOSMSearchWithoutCuisineListsNearbyOnly(t *testing.T) {
+	f := newFakeNominatim(t)
+	places, err := f.client().SearchRestaurants(context.Background(), "Seattle", "", "", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(places); strings.Join(got, "|") != "Pasta Place|Thai Garden" {
+		t.Fatalf("got %v", got)
+	}
+	if len(f.requests) != 2 {
+		t.Errorf("no free-text search expected without a cuisine, got %d requests", len(f.requests))
+	}
+}
+
+func TestOSMSearchLimitAndPlaceType(t *testing.T) {
+	f := newFakeNominatim(t)
+	places, err := f.client().SearchRestaurants(context.Background(), "Seattle", "", "nightclub", 99999, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(places) != 1 {
+		t.Errorf("limit not applied: %v", names(places))
+	}
+	if got := f.requests[1].Get("amenity"); got != "restaurant" {
+		t.Errorf("unknown place type should fall back to restaurant, got %q", got)
+	}
+}
+
+func TestOSMGeocode(t *testing.T) {
+	f := newFakeNominatim(t)
 	c := f.client()
 
 	for i := 0; i < 2; i++ {
-		if _, _, err := c.Geocode(context.Background(), " Seattle "); err != nil {
+		if _, err := c.Geocode(context.Background(), " Seattle ", 2000); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if n := f.geocodeCalls.Load(); n != 1 {
-		t.Errorf("geocoded %d times, want 1 (cached)", n)
+	if len(f.requests) != 1 {
+		t.Errorf("geocoded %d times, want 1 (cached)", len(f.requests))
 	}
 
-	lat, lon, err := c.Geocode(context.Background(), "40.7128, -74.0060")
-	if err != nil || lat != 40.7128 || lon != -74.006 {
-		t.Errorf("coordinates not parsed: %v %v %v", lat, lon, err)
+	area, err := c.Geocode(context.Background(), "40.7128, -74.0060", 1000)
+	if err != nil || area.Lat != 40.7128 || area.Lon != -74.006 || area.North <= area.Lat {
+		t.Errorf("coordinates not parsed into an area: %+v %v", area, err)
 	}
-	if n := f.geocodeCalls.Load(); n != 1 {
-		t.Errorf("coordinates should not be geocoded")
+	if len(f.requests) != 1 {
+		t.Errorf("coordinates should not be looked up")
+	}
+
+	if _, err := c.Geocode(context.Background(), "Nowhereville", 1000); err == nil || !strings.Contains(err.Error(), "Nowhereville") {
+		t.Errorf("expected a not-found error naming the place, got %v", err)
 	}
 }
 
-func TestOSMUnknownPlaceIsAnError(t *testing.T) {
-	f := newFakeOSM(t)
-	f.geocodeResults = `[]`
-	_, err := f.client().SearchRestaurants(context.Background(), "Nowhereville", "", "", 0, 0)
-	if err == nil || !strings.Contains(err.Error(), "Nowhereville") {
-		t.Fatalf("expected a not-found error naming the place, got %v", err)
+func TestOSMHTTPErrorIsReturned(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "slow down", http.StatusTooManyRequests)
+	}))
+	defer ts.Close()
+	c := NewOSMClient()
+	c.NominatimURL, c.MinInterval = ts.URL, 0
+
+	_, err := c.SearchRestaurants(context.Background(), "Seattle", "", "", 0, 0)
+	if err == nil || !strings.Contains(err.Error(), "HTTP 429") {
+		t.Fatalf("expected the HTTP status in the error, got %v", err)
 	}
 }
 
-func TestBuildOverpassQuerySanitisesInput(t *testing.T) {
-	q := BuildOverpassQuery(1, 2, 500, `ital"ian];out;`, "cafe", 5)
-	if strings.Contains(q, `ital"ian`) || !strings.Contains(q, `["cuisine"~"italianout",i]`) {
-		t.Errorf("cuisine not sanitised: %s", q)
-	}
-	if !strings.Contains(q, `["amenity"="cafe"]`) {
-		t.Errorf("place type not applied: %s", q)
-	}
-	if q2 := BuildOverpassQuery(1, 2, 500, "", "nightclub", 5); !strings.Contains(q2, `["amenity"="restaurant"]`) {
-		t.Errorf("unknown place type should fall back to restaurant: %s", q2)
-	}
-	if q3 := BuildOverpassQuery(1, 2, 500, "", "", 5); strings.Contains(q3, "cuisine") {
-		t.Errorf("no cuisine filter expected: %s", q3)
-	}
-}
-
-func TestOSMLimitsAreCapped(t *testing.T) {
-	f := newFakeOSM(t)
-	if _, err := f.client().SearchRestaurants(context.Background(), "Seattle", "", "", 999999, 500); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(f.lastQuery, "around:10000,") || !strings.Contains(f.lastQuery, "out center 25;") {
-		t.Errorf("radius/limit not capped: %s", f.lastQuery)
+func TestNormalizeCuisine(t *testing.T) {
+	for in, want := range map[string]string{" Thai ": "thai", `ital"ian];`: "italian", "Fast  Food": "fast food", "": ""} {
+		if got := normalizeCuisine(in); got != want {
+			t.Errorf("normalizeCuisine(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 
@@ -169,13 +226,16 @@ func TestMCPServerToolsDependOnGoogleKey(t *testing.T) {
 }
 
 func TestOSMToolCall(t *testing.T) {
-	f := newFakeOSM(t)
+	f := newFakeNominatim(t)
 	t.Setenv("OSM_NOMINATIM_URL", f.server.URL)
-	t.Setenv("OSM_OVERPASS_URL", f.server.URL+"/interpreter")
 	t.Setenv("GOOGLE_API_KEY", "")
 	t.Setenv("HOME", t.TempDir())
 
+	client := NewOSMClient()
+	client.MinInterval = 0
 	s := MCPServer("")
+	AddOSMTool(s, client) // replace the default client with one that doesn't wait
+
 	call := func(args map[string]any) *mcp.CallToolResult {
 		req := mcp.CallToolRequest{}
 		req.Params.Name = "osm_restaurant_search"
@@ -189,11 +249,10 @@ func TestOSMToolCall(t *testing.T) {
 
 	res := call(map[string]any{"location": "Seattle", "cuisine": "italian", "radius": float64(1500)})
 	text := res.Content[0].(mcp.TextContent).Text
-	if res.IsError || !strings.Contains(text, "Pasta Place") || !strings.Contains(f.lastQuery, "around:1500,") {
+	if res.IsError || !strings.Contains(text, "Pasta Place") || !strings.Contains(text, "Trattoria Nine") {
 		t.Errorf("unexpected result (isError=%v): %s", res.IsError, text)
 	}
 
-	f.geocodeResults = `[]`
 	res = call(map[string]any{"location": "Nowhereville"})
 	if !res.IsError {
 		t.Errorf("a failed search must be flagged as an error so the model doesn't invent results")

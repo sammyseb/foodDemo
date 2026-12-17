@@ -77,16 +77,16 @@ The API key is resolved in the following order (highest to lowest priority):
 ### Free OpenStreetMap search (no key)
 
 The MCP server always offers an `osm_restaurant_search` tool that finds
-restaurants with OpenStreetMap: Nominatim turns the place name into
-coordinates, and the Overpass API finds restaurants nearby. It needs no key or
-account, but results have no ratings or prices. The `google_places_search` tool
+restaurants with OpenStreetMap's Nominatim search service: it looks up the
+place, lists restaurants within the search radius (filtered by cuisine), and,
+with a cuisine, also searches the whole place for names like "thai restaurant".
+It needs no key or account, but results have no ratings or prices. The `google_places_search` tool
 is added only when a Google API key is configured.
 
 | Variable | Default |
 |---|---|
 | `OSM_NOMINATIM_URL` | `https://nominatim.openstreetmap.org` |
-| `OSM_OVERPASS_URL` | `https://overpass-api.de/api/interpreter` |
-| `OSM_USER_AGENT` | `restaurant-mcp-demo/1.0`; add contact details for anything beyond light use, as Nominatim's usage policy asks |
+| `OSM_USER_AGENT` | `restaurant-mcp-demo/1.0`; add contact details for anything beyond light use, as Nominatim's usage policy asks (at most one request per second) |
 
 Results include the required "© OpenStreetMap contributors" attribution.
 
