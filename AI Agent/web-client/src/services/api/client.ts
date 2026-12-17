@@ -1,4 +1,5 @@
-import { API_URL } from '@/config';
+import { API_ENDPOINTS, API_URL } from '@/config';
+import { useAuthStore } from '@/features/auth/stores/authStore';
 import axios, { AxiosError, AxiosRequestConfig } from 'axios';
 
 const apiClient = axios.create({
@@ -26,9 +27,10 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
-    if (error.response?.status === 401) {
-      localStorage.removeItem('auth_token');
-      window.location.href = '/login';
+    // An expired or invalid token signs the user out (the router then shows
+    // the login page). A failed login attempt is left to the login form.
+    if (error.response?.status === 401 && error.config?.url !== API_ENDPOINTS.AUTH_LOGIN) {
+      useAuthStore.getState().logout();
     }
     return Promise.reject(error);
   }

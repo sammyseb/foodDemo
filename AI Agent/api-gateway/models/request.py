@@ -11,14 +11,12 @@ class ChatRequest(BaseModel):
 
 
 class SearchRequest(BaseModel):
-    """Restaurant search request."""
-    query: Optional[str] = None
-    location: Optional[str] = None
-    cuisine: Optional[str] = None
-    lat: Optional[float] = None
-    lng: Optional[float] = None
-    radius: int = Field(5000, ge=100, le=50000)
-    limit: int = Field(10, ge=1, le=50)
+    """Restaurant search request (browsing, no AI)."""
+    location: str = Field(..., min_length=1, max_length=200)
+    cuisine: str = Field("", max_length=50)
+    place_type: str = Field("", max_length=30)
+    radius: Optional[int] = Field(None, ge=100, le=10000)
+    limit: Optional[int] = Field(None, ge=1, le=25)
 
 
 class ReservationRequest(BaseModel):
@@ -35,8 +33,8 @@ class ReservationRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     """Login request."""
-    email: str
-    password: str
+    email: EmailStr
+    password: str = Field(..., min_length=1)
 
 
 class RegisterRequest(BaseModel):

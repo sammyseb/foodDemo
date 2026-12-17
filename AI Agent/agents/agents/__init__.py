@@ -1,13 +1,11 @@
 """Agent implementations."""
 
-from .base import BaseAgent
+from .factory import AgentFactory
 from .router import RouterAgent
 from .search import SearchAgent
-from .factory import AgentFactory
 
 __all__ = [
-    "BaseAgent",
+    "AgentFactory",
     "RouterAgent",
     "SearchAgent",
-    "AgentFactory",
 ]

@@ -14,7 +14,7 @@ A CLI application with MCP (Model Context Protocol) tool integration for Google 
 ## Prerequisites
 
 - Go 1.21 or later
-- Google Places API key (from [Google Cloud Console](https://console.cloud.google.com/))
+- Optional: a Google Places API key (from [Google Cloud Console](https://console.cloud.google.com/)). Without one, only the free OpenStreetMap search is offered.
 
 ## Installation
 
@@ -73,6 +73,28 @@ The API key is resolved in the following order (highest to lowest priority):
 1. Environment variable: `GOOGLE_API_KEY`
 2. Config file: `google_api_key`
 3. MCP_GOOGLE_PLACES_GOOGLE_API_KEY (alternative env var)
+
+### Free OpenStreetMap search (no key)
+
+The MCP server always offers an `osm_restaurant_search` tool that finds
+restaurants with OpenStreetMap's Nominatim search service: it looks up the
+place, lists restaurants within the search radius (filtered by cuisine), and,
+with a cuisine, also searches the whole place for names like "thai restaurant".
+It needs no key or account, but results have no ratings or prices. The `google_places_search` tool
+is added only when a Google API key is configured.
+
+| Variable | Default |
+|---|---|
+| `OSM_NOMINATIM_URL` | `https://nominatim.openstreetmap.org` |
+| `OSM_USER_AGENT` | `restaurant-mcp-demo/1.0`; add contact details for anything beyond light use, as Nominatim's usage policy asks (at most one request per second) |
+
+Results include the required "© OpenStreetMap contributors" attribution.
+
+### Places API URL
+
+`GOOGLE_PLACES_API_URL` overrides the Places API base URL (default
+`https://places.googleapis.com/v1`). Tests and local demos use it to point the
+server at a stand-in API; leave it unset normally.
 
 ## Usage
 

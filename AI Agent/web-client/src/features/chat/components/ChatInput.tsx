@@ -1,88 +1,64 @@
-import { streamChatMessage } from '@/services/api/chat';
+import { useAuthStore } from '@/features/auth/stores/authStore';
 import { Button } from '@/shared/components';
+import { cn } from '@/shared/utils';
 import { Send } from 'lucide-react';
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { sendMessage } from '../sendMessage';
 import { useChatStore } from '../stores/chatStore';
 
-export function ChatInput() {
+interface ChatInputProps {
+  /** The conversation to send into; without one, a new conversation starts. */
+  conversationId?: string;
+  placeholder?: string;
+  className?: string;
+  autoFocus?: boolean;
+}
+
+/** Start a new conversation with a first message and open it. */
+export function useStartChat() {
+  const navigate = useNavigate();
+  const userId = useAuthStore((s) => s.user?.id);
+  return (text: string) => {
+    if (!userId || !text.trim() || useChatStore.getState().pendingId) return;
+    const id = useChatStore.getState().startConversation(userId, text.trim());
+    navigate(`/chat/${id}`);
+    void sendMessage(id, text.trim());
+  };
+}
+
+export function ChatInput({ conversationId, placeholder = 'Ask about restaurants...', className, autoFocus }: ChatInputProps) {
   const [input, setInput] = useState('');
-  const { addMessage, setLoading, setSessionId, sessionId } = useChatStore();
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const busy = useChatStore((s) => s.pendingId !== null);
+  const startChat = useStartChat();
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!input.trim() || useChatStore.getState().isLoading) return;
-
-    const userMessage = input.trim();
+    const text = input.trim();
+    if (!text || busy) return;
     setInput('');
-    
-    // Add user message
-    addMessage({
-      role: 'user',
-      content: userMessage,
-    });
-
-    // Add empty assistant message for streaming
-    addMessage({
-      role: 'assistant',
-      content: '',
-    });
-
-    setLoading(true);
-
-    try {
-      await streamChatMessage(
-        { message: userMessage, session_id: sessionId || undefined },
-        (data) => {
-          if (data.type === 'content') {
-            const messages = useChatStore.getState().messages;
-            const lastMessage = messages[messages.length - 1];
-            useChatStore.setState({
-              messages: messages.map((m, i) =>
-                i === messages.length - 1
-                  ? { ...m, content: m.content + (data.content || '') }
-                  : m
-              ),
-            });
-          } else if (data.type === 'start' && data.session_id) {
-            setSessionId(data.session_id);
-          }
-        },
-        (error) => {
-          console.error('Stream error:', error);
-          useChatStore.setState({ error: error.message });
-        }
-      );
-    } catch (error) {
-      console.error('Chat error:', error);
-      useChatStore.setState({
-        error: error instanceof Error ? error.message : 'Failed to send message',
-      });
-    } finally {
-      setLoading(false);
+    if (conversationId) {
+      void sendMessage(conversationId, text);
+    } else {
+      startChat(text);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="p-4 bg-white border-t border-gray-200">
-      <div className="flex gap-2">
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about restaurants..."
-          className="flex-1 px-4 py-3 rounded-xl border border-gray-300 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-colors"
-          disabled={useChatStore.getState().isLoading}
-        />
-        <Button
-          type="submit"
-          disabled={!input.trim() || useChatStore.getState().isLoading}
-          className="px-4"
-        >
-          <Send className="w-5 h-5" />
-        </Button>
-      </div>
+    <form onSubmit={handleSubmit} className={cn('flex gap-2', className)}>
+      <input
+        type="text"
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        placeholder={placeholder}
+        aria-label="Message"
+        autoFocus={autoFocus}
+        className="flex-1 rounded-xl border border-gray-300 px-4 py-3 outline-none transition-colors focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+        disabled={busy}
+      />
+      <Button type="submit" disabled={!input.trim() || busy} className="px-4" aria-label="Send">
+        <Send className="h-5 w-5" />
+      </Button>
     </form>
   );
 }

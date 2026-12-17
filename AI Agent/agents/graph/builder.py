@@ -2,137 +2,64 @@
 
 from typing import Any, Dict
 
-from langgraph.graph import StateGraph, END
-from langgraph.graph.message import add_messages
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import HumanMessage
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
 
+from agents.router import RouterAgent
+from agents.search import SearchAgent
 from models.state import AgentState
+
 from .nodes import (
-    classify_intent,
+    make_classify_intent,
+    make_execute_search,
+    make_generate_response,
     route_by_intent,
-    execute_search,
-    generate_response,
-    handle_error,
 )
 
 
-class AgentGraph:
+def create_agent_graph(router_agent: RouterAgent, search_agent: SearchAgent, llm: BaseChatModel):
     """
-    Manages the LangGraph workflow.
-    
-    This class builds and compiles the graph that orchestrates
-    the flow from user message to final response.
+    Build and compile the LangGraph workflow.
+
+        START -> classify_intent -> (search_agent | generate_response) -> END
+
+    The graph keeps each session's conversation in memory, keyed by the
+    `thread_id` in the run config (see `session_config`). History is lost
+    when the service restarts.
     """
-    
-    def __init__(self, router_agent, search_agent, llm):
-        self.router_agent = router_agent
-        self.search_agent = search_agent
-        self.llm = llm
-        self._graph = None
-    
-    def build(self) -> StateGraph:
-        """Build the LangGraph workflow."""
-        
-        graph = StateGraph(AgentState)
-        
-        # Add nodes
-        graph.add_node("classify_intent", classify_intent)
-        graph.add_node("search_agent", execute_search)
-        graph.add_node("generate_response", generate_response)
-        graph.add_node("handle_error", handle_error)
-        
-        # Set entry point
-        graph.set_entry_point("classify_intent")
-        
-        # Route to appropriate agent
-        graph.add_edge("classify_intent", "route_by_intent")
-        
-        # Conditional routing based on intent
-        graph.add_conditional_edges(
-            "route_by_intent",
-            route_by_intent,
-            {
-                "search_agent": "search_agent",
-                "generate_response": "generate_response"
-            }
-        )
-        
-        # All agents lead to response generation
-        graph.add_edge("search_agent", "generate_response")
-        
-        # Handle errors
-        graph.add_edge("generate_response", END)
-        
-        return graph.compile()
-    
-    @property
-    def graph(self):
-        """Get or build the compiled graph."""
-        if self._graph is None:
-            self._graph = self.build()
-        return self._graph
-    
-    async def ainvoke(self, initial_state: Dict[str, Any]) -> Dict[str, Any]:
-        """Invoke the graph."""
-        return await self.graph.ainvoke(initial_state)
-    
-    async def astream(self, initial_state: Dict[str, Any]):
-        """Stream the graph execution."""
-        async for chunk in self.graph.astream(initial_state):
-            yield chunk
+    graph = StateGraph(AgentState)
+
+    graph.add_node("classify_intent", make_classify_intent(router_agent))
+    graph.add_node("search_agent", make_execute_search(search_agent))
+    graph.add_node("generate_response", make_generate_response(llm))
+
+    graph.add_edge(START, "classify_intent")
+    graph.add_conditional_edges(
+        "classify_intent",
+        route_by_intent,
+        {"search_agent": "search_agent", "generate_response": "generate_response"},
+    )
+    graph.add_edge("search_agent", END)
+    graph.add_edge("generate_response", END)
+
+    return graph.compile(checkpointer=InMemorySaver())
 
 
-def create_agent_graph(router_agent, search_agent, llm) -> StateGraph:
-    """
-    Create the LangGraph workflow.
-    
-    Args:
-        router_agent: The router agent for intent classification
-        search_agent: The search agent for restaurant search
-        llm: The language model
-        
-    Returns:
-        Compiled LangGraph
-    """
-    builder = AgentGraph(router_agent, search_agent, llm)
-    return builder.graph
-
-
-def create_initial_state(
-    message: str,
-    session_id: str,
-    user_id: str,
-    router_agent,
-    search_agent,
-    llm
-) -> AgentState:
-    """
-    Create initial state for the graph.
-    
-    Args:
-        message: The user's message
-        session_id: The session ID
-        user_id: The user ID
-        router_agent: Router agent instance
-        search_agent: Search agent instance
-        llm: Language model instance
-        
-    Returns:
-        Initial state dict
-    """
-    from langchain_core.messages import HumanMessage
-    
+def create_turn_input(message: str) -> Dict[str, Any]:
+    """Input for one conversation turn: the new message plus reset per-turn fields."""
     return {
         "messages": [HumanMessage(content=message)],
-        "session_id": session_id,
-        "user_id": user_id,
         "intent": None,
         "entities": {},
-        "current_agent": "router",
         "tool_outputs": [],
+        "restaurants": [],
         "final_response": "",
         "error": None,
-        "retry_count": 0,
-        "router_agent": router_agent,
-        "search_agent": search_agent,
-        "llm": llm
     }
+
+
+def session_config(session_id: str) -> Dict[str, Any]:
+    """Run config that ties a graph run to a session's conversation history."""
+    return {"configurable": {"thread_id": session_id}}

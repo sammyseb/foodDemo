@@ -3,7 +3,7 @@ import type { AuthResponse } from '@/shared/types';
 import { request } from './client';
 
 interface LoginRequest {
-  username: string;
+  email: string;
   password: string;
 }
 
