@@ -93,6 +93,36 @@ name, email and a password of at least 8 characters.
 | **Explore** | Browse restaurants by place, cuisine and type (no AI, so it's fast) |
 | **Inbox** | Your saved conversations; open one to continue it, or delete it |
 
+## Running with Docker (any Linux server)
+
+Everything runs in containers: the website (served by Caddy, which also routes
+`/api` to the gateway and gets HTTPS certificates automatically), the gateway,
+the agent and the MCP server.
+
+On a Linux server with Docker and the compose plugin:
+
+```bash
+git clone https://github.com/sammyseb/foodDemo.git && cd foodDemo
+cp .env.example .env    # set JWT_SECRET, the AI provider and its key
+scripts/deploy.sh       # build, start and health-check
+```
+
+For a public site, point a domain's DNS at the server, set `SITE_ADDRESS` in
+`.env` to that domain, and open ports 80 and 443; Caddy then serves it over
+HTTPS. Later updates: `scripts/deploy.sh --pull`. Accounts and saved chats are
+kept in a Docker volume across redeploys.
+
+| Script | What it does |
+|---|---|
+| `scripts/deploy.sh` | Checks `.env`, builds the images, starts everything and waits until it's healthy |
+| `scripts/build.sh [--test]` | Builds the images (after running all tests with `--test`) |
+| `scripts/test.sh` | Runs every test suite with the local toolchains |
+| `scripts/eval.sh` | Runs the agent evals inside the running agent container |
+
+To use a local model in Docker instead of a hosted one, set
+`LLM_PROVIDER=ollama`; the deploy script then starts an Ollama container and
+downloads the model.
+
 ## Tests
 
 ```bash

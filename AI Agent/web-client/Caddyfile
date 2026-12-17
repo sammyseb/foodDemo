@@ -1,0 +1,26 @@
+# SITE_ADDRESS is ":80" for plain HTTP, or a domain (e.g. food.example.com)
+# for automatic HTTPS from Let's Encrypt.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# The API, including the streaming chat (Caddy flushes SSE as it arrives).
+	handle /api/* {
+		reverse_proxy {$GATEWAY_URL:gateway:8000}
+	}
+	handle /health {
+		reverse_proxy {$GATEWAY_URL:gateway:8000}
+	}
+
+	# The single-page app: unknown paths load index.html.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
+}
