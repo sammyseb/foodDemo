@@ -75,6 +75,7 @@ class ChatResponse(BaseModel):
     session_id: str
     intent: Optional[str] = None
     entities: Optional[dict] = None
+    restaurants: list[dict] = []
 
 
 def _sse(payload) -> str:
@@ -123,6 +124,7 @@ async def chat(request: ChatRequest):
         session_id=session_id,
         intent=result.get("intent"),
         entities=result.get("entities"),
+        restaurants=result.get("restaurants") or [],
     )
 
 
@@ -135,6 +137,7 @@ async def chat_stream(request: ChatRequest):
       {"type": "session_id", "session_id": ...}  first
       {"type": "intent", "data": {"intent": ..., "entities": {...}}}
       {"type": "actions", "data": [{"tool": ..., "output": ...}]}
+      {"type": "restaurants", "data": [{"name": ..., "address": ..., ...}]}
       {"type": "content", "text": ...}
       {"type": "error", "error": ...}
     followed by a final `data: [DONE]`.
@@ -163,6 +166,8 @@ async def chat_stream(request: ChatRequest):
                         })
                     if update.get("tool_outputs"):
                         yield _sse({"type": "actions", "data": update["tool_outputs"]})
+                    if update.get("restaurants"):
+                        yield _sse({"type": "restaurants", "data": update["restaurants"]})
                     if update.get("error"):
                         yield _sse({"type": "error", "error": update["error"]})
                     if update.get("final_response"):

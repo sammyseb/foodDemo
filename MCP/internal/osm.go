@@ -425,6 +425,10 @@ and optionally a cuisine (e.g. "italian", "sushi", "mexican").`,
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Search failed: %v", err)), nil
 		}
-		return mcp.NewToolResultText(FormatOSMPlaces(places)), nil
+		structured := SearchResults{Restaurants: []Restaurant{}, Source: "openstreetmap", Attribution: osmAttribution}
+		for _, p := range places {
+			structured.Restaurants = append(structured.Restaurants, RestaurantFromOSM(p))
+		}
+		return toolResult(FormatOSMPlaces(places), structured), nil
 	})
 }

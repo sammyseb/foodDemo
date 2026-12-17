@@ -63,7 +63,8 @@ async def chat(
         message=result.get("message", ""),
         session_id=session_id,
         intent=result.get("intent"),
-        entities=result.get("entities")
+        entities=result.get("entities"),
+        restaurants=result.get("restaurants") or [],
     )
 
 

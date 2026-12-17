@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -18,7 +19,7 @@ import (
 const DefaultPlacesBaseURL = "https://places.googleapis.com/v1"
 
 // placesFieldMask lists the place fields requested from the API.
-const placesFieldMask = "places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.types,places.priceLevel"
+const placesFieldMask = "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.types,places.priceLevel,places.location,places.googleMapsUri,places.websiteUri,places.nationalPhoneNumber,places.regularOpeningHours.weekdayDescriptions,places.photos"
 
 // GooglePlacesClient handles Google Places API requests
 type GooglePlacesClient struct {
@@ -45,37 +46,38 @@ type DisplayName struct {
 
 // SearchResult represents a place search result from the new Places API
 type SearchResult struct {
-	DisplayName DisplayName `json:"displayName"`
-	Address     string      `json:"formattedAddress,omitempty"`
-	Rating      float64     `json:"rating,omitempty"`
-	UserRatings int         `json:"userRatingCount,omitempty"`
-	Types       []string    `json:"types,omitempty"`
-	PriceLevel  string      `json:"priceLevel,omitempty"`
+	ID            string        `json:"id,omitempty"`
+	DisplayName   DisplayName   `json:"displayName"`
+	Address       string        `json:"formattedAddress,omitempty"`
+	Rating        float64       `json:"rating,omitempty"`
+	UserRatings   int           `json:"userRatingCount,omitempty"`
+	Types         []string      `json:"types,omitempty"`
+	PriceLevel    string        `json:"priceLevel,omitempty"`
+	Location      *LatLng       `json:"location,omitempty"`
+	GoogleMapsURI string        `json:"googleMapsUri,omitempty"`
+	WebsiteURI    string        `json:"websiteUri,omitempty"`
+	Phone         string        `json:"nationalPhoneNumber,omitempty"`
+	OpeningHours  *OpeningHours `json:"regularOpeningHours,omitempty"`
+	Photos        []PlacePhoto  `json:"photos,omitempty"`
+	// PhotoURI is a short-lived, key-free image URL for the first photo,
+	// filled in by ResolvePhotoURIs.
+	PhotoURI string `json:"-"`
 }
 
-// UnmarshalJSON handles custom unmarshaling for SearchResult
-func (s *SearchResult) UnmarshalJSON(data []byte) error {
-	var raw struct {
-		DisplayName DisplayName `json:"displayName"`
-		Address     string      `json:"formattedAddress"`
-		Rating      float64     `json:"rating"`
-		UserRatings int         `json:"userRatingCount"`
-		Types       []string    `json:"types"`
-		PriceLevel  string      `json:"priceLevel"`
-	}
+// LatLng is a point on the map.
+type LatLng struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}
 
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
+// OpeningHours holds a place's regular opening hours.
+type OpeningHours struct {
+	WeekdayDescriptions []string `json:"weekdayDescriptions,omitempty"`
+}
 
-	s.DisplayName = raw.DisplayName
-	s.Address = raw.Address
-	s.Rating = raw.Rating
-	s.UserRatings = raw.UserRatings
-	s.Types = raw.Types
-	s.PriceLevel = raw.PriceLevel
-
-	return nil
+// PlacePhoto references one of a place's photos.
+type PlacePhoto struct {
+	Name string `json:"name"`
 }
 
 // PlacesAPIResponse represents the new Places API response
@@ -92,14 +94,7 @@ type SearchResponse struct {
 
 // placesAPIResponse is the subset of the Places API response this server uses.
 type placesAPIResponse struct {
-	Places []struct {
-		DisplayName DisplayName `json:"displayName"`
-		Address     string      `json:"formattedAddress"`
-		Rating      float64     `json:"rating"`
-		UserRatings int         `json:"userRatingCount"`
-		Types       []string    `json:"types"`
-		PriceLevel  string      `json:"priceLevel"`
-	} `json:"places"`
+	Places []SearchResult `json:"places"`
 }
 
 // post sends a request to a Places API endpoint and decodes the response.
@@ -160,20 +155,7 @@ func (c *GooglePlacesClient) SearchText(query string) ([]SearchResult, error) {
 		return nil, err
 	}
 
-	// Transform response to our format
-	results := make([]SearchResult, 0, len(apiResp.Places))
-	for _, place := range apiResp.Places {
-		results = append(results, SearchResult{
-			DisplayName: place.DisplayName,
-			Address:     place.Address,
-			Rating:      place.Rating,
-			UserRatings: place.UserRatings,
-			Types:       place.Types,
-			PriceLevel:  place.PriceLevel,
-		})
-	}
-
-	return results, nil
+	return apiResp.Places, nil
 }
 
 // SearchNearby searches for places near a location using the new Google Places API (v1)
@@ -214,20 +196,49 @@ func (c *GooglePlacesClient) SearchNearby(location string, radius int, placeType
 		return nil, err
 	}
 
-	// Transform response to our format
-	results := make([]SearchResult, 0, len(apiResp.Places))
-	for _, place := range apiResp.Places {
-		results = append(results, SearchResult{
-			DisplayName: place.DisplayName,
-			Address:     place.Address,
-			Rating:      place.Rating,
-			UserRatings: place.UserRatings,
-			Types:       place.Types,
-			PriceLevel:  place.PriceLevel,
-		})
-	}
+	return apiResp.Places, nil
+}
 
-	return results, nil
+// ResolvePhotoURIs fills in PhotoURI for the first max results that have a
+// photo. It asks the Places API for a short-lived image URL that needs no key,
+// so the key is never sent to browsers. Failures leave PhotoURI empty.
+// Each photo lookup is a billed Places API request.
+func (c *GooglePlacesClient) ResolvePhotoURIs(results []SearchResult, max int) {
+	var wg sync.WaitGroup
+	for i := range results {
+		if i >= max || len(results[i].Photos) == 0 {
+			continue
+		}
+		wg.Add(1)
+		go func(r *SearchResult) {
+			defer wg.Done()
+			r.PhotoURI = c.photoURI(r.Photos[0].Name)
+		}(&results[i])
+	}
+	wg.Wait()
+}
+
+func (c *GooglePlacesClient) photoURI(photoName string) string {
+	req, err := http.NewRequest("GET", c.BaseURL+"/"+photoName+"/media?maxWidthPx=480&skipHttpRedirect=true", nil)
+	if err != nil {
+		return ""
+	}
+	req.Header.Set("X-Goog-Api-Key", c.APIKey)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return ""
+	}
+	var body struct {
+		PhotoURI string `json:"photoUri"`
+	}
+	if json.NewDecoder(resp.Body).Decode(&body) != nil {
+		return ""
+	}
+	return body.PhotoURI
 }
 
 // min returns the minimum of two integers
@@ -336,41 +347,18 @@ Returns place details including name, address, rating, and location.`,
 		}
 
 		if searchErr != nil {
-			return &mcp.CallToolResult{
-				Content: []mcp.Content{
-					mcp.NewTextContent(fmt.Sprintf("Error: %v", searchErr)),
-				},
-			}, nil
+			return mcp.NewToolResultError(fmt.Sprintf("Search failed: %v", searchErr)), nil
+		}
+
+		client.ResolvePhotoURIs(results, 6)
+		structured := SearchResults{Restaurants: []Restaurant{}, Source: "google"}
+		for _, r := range results {
+			structured.Restaurants = append(structured.Restaurants, RestaurantFromGoogle(r))
 		}
 
 		if len(results) == 0 {
-			return &mcp.CallToolResult{
-				Content: []mcp.Content{
-					mcp.NewTextContent("No results found"),
-				},
-			}, nil
+			return toolResult("No results found", structured), nil
 		}
-
-		// Format results
-		var output strings.Builder
-		output.WriteString(fmt.Sprintf("Found %d results:\n\n", len(results)))
-
-		for _, r := range results {
-			output.WriteString(fmt.Sprintf("Name  %s\n", r.DisplayName.Text))
-			output.WriteString(fmt.Sprintf("   Address: %s\n", r.Address))
-			if r.Rating > 0 {
-				output.WriteString(fmt.Sprintf("   Rating: %.1f (%d reviews)\n", r.Rating, r.UserRatings))
-			}
-			if r.PriceLevel != "" {
-				output.WriteString(fmt.Sprintf("   Price Level: %s\n", r.PriceLevel))
-			}
-			output.WriteString("\n")
-		}
-
-		return &mcp.CallToolResult{
-			Content: []mcp.Content{
-				mcp.NewTextContent(output.String()),
-			},
-		}, nil
+		return toolResult(FormatGoogleResults(results), structured), nil
 	})
 }

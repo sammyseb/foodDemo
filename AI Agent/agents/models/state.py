@@ -24,6 +24,9 @@ class AgentState(TypedDict, total=False):
     # Raw tool results from the search agent for the current turn
     tool_outputs: List[dict]
 
+    # Restaurants the search found this turn (structured, for cards)
+    restaurants: List[dict]
+
     # Final response to the user for the current turn
     final_response: str
 

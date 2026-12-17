@@ -62,6 +62,7 @@ def make_execute_search(search: SearchAgent) -> Callable:
             return {
                 "error": str(e),
                 "tool_outputs": [],
+                "restaurants": [],
                 "final_response": SEARCH_FAILED_MESSAGE,
                 "messages": [AIMessage(content=SEARCH_FAILED_MESSAGE)],
             }
@@ -69,6 +70,7 @@ def make_execute_search(search: SearchAgent) -> Callable:
         response = result["response"] or "I couldn't find any restaurants for that."
         return {
             "tool_outputs": result["tool_outputs"],
+            "restaurants": result.get("restaurants", []),
             "final_response": response,
             "messages": [AIMessage(content=response)],
         }

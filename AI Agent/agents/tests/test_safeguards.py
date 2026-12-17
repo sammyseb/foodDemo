@@ -55,7 +55,7 @@ async def test_no_place_on_first_question_asks_where():
     model = scripted(INVENTED)
     agent = SearchAgent(model, FakeToolFactory([osm_restaurant_search]))
     result = await agent.ainvoke([HumanMessage(content="I'm hungry, recommend something")], {})
-    assert result == {"response": ASK_LOCATION_MESSAGE, "tool_outputs": []}
+    assert result == {"response": ASK_LOCATION_MESSAGE, "tool_outputs": [], "restaurants": []}
 
 
 async def test_follow_up_without_place_keeps_models_answer():

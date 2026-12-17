@@ -70,3 +70,16 @@ def search_turn_replies(intent_json: str = '{"intent": "search", "entities": {"c
 def osm_restaurant_search(location: str, cuisine: str = "") -> str:
     """Find restaurants near a place."""
     return f"Found 1 results:\n\nName: Real Place\n   Address: 1 Real St, {location}\n   Cuisine: {cuisine}\n   Map: https://www.openstreetmap.org/node/1"
+
+
+REAL_PLACE = {
+    "id": "osm:node/1", "name": "Real Place", "address": "1 Real St, Seattle", "lat": 47.6, "lon": -122.3,
+    "map_url": "https://www.openstreetmap.org/node/1", "source": "openstreetmap",
+}
+
+
+@tool(response_format="content_and_artifact")
+def structured_search(location: str, cuisine: str = "") -> tuple:
+    """Find restaurants near a place (returns structured results, like the MCP server)."""
+    text = "Found 1 results:\n\nName: Real Place\n   Address: 1 Real St, Seattle"
+    return text, {"structured_content": {"restaurants": [REAL_PLACE, dict(REAL_PLACE)], "source": "openstreetmap"}}

@@ -10,6 +10,7 @@ class ChatResponse(BaseModel):
     session_id: str
     intent: Optional[str] = None
     entities: Optional[dict] = None
+    restaurants: list[dict] = []
 
 
 class TokenResponse(BaseModel):

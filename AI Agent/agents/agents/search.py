@@ -47,6 +47,26 @@ ASK_LOCATION_MESSAGE = (
 )
 
 
+def restaurants_from(tool_messages: Sequence[ToolMessage]) -> List[Dict[str, Any]]:
+    """
+    Collect the restaurants from search tools' structured results.
+
+    The MCP server returns {"restaurants": [...]} as structured content, which
+    the MCP adapter puts on the ToolMessage as artifact["structured_content"].
+    """
+    restaurants: List[Dict[str, Any]] = []
+    seen: set = set()
+    for message in tool_messages:
+        artifact = message.artifact if isinstance(message.artifact, dict) else {}
+        structured = artifact.get("structured_content") or {}
+        for restaurant in structured.get("restaurants") or []:
+            key = restaurant.get("id") or restaurant.get("name")
+            if isinstance(restaurant, dict) and key not in seen:
+                seen.add(key)
+                restaurants.append(restaurant)
+    return restaurants
+
+
 class SearchAgent:
     """
     Search agent that helps users find restaurants.
@@ -95,30 +115,30 @@ class SearchAgent:
         result = await agent.ainvoke({"messages": messages})
         new_messages: List[BaseMessage] = result["messages"][len(messages):]
 
-        tool_outputs = [
-            {"tool": m.name, "output": m.text}
-            for m in new_messages
-            if isinstance(m, ToolMessage)
-        ]
+        tool_messages = [m for m in new_messages if isinstance(m, ToolMessage)]
         final = next(
             (m for m in reversed(new_messages) if isinstance(m, AIMessage) and m.text),
             None,
         )
         response = final.text if final else ""
 
-        if not tool_outputs:
+        if not tool_messages:
             # The model answered without searching, so its answer may be
             # invented. Search directly with the router's entities instead.
-            response, tool_outputs = await self._search_without_model(messages, entities, response)
+            response, tool_messages = await self._search_without_model(messages, entities, response)
 
-        return {"response": response, "tool_outputs": tool_outputs}
+        return {
+            "response": response,
+            "tool_outputs": [{"tool": m.name, "output": m.text} for m in tool_messages],
+            "restaurants": restaurants_from(tool_messages),
+        }
 
     async def _search_without_model(
         self,
         messages: List[BaseMessage],
         entities: Dict[str, Any],
         model_response: str,
-    ) -> tuple[str, List[Dict[str, str]]]:
+    ) -> tuple[str, List[ToolMessage]]:
         """Run the search tool directly, then have the model summarize only its results."""
         tools = await self.tool_factory.get_tools()
         location = (entities.get("location") or "").strip()
@@ -131,13 +151,17 @@ class SearchAgent:
                 return model_response, []
             return ASK_LOCATION_MESSAGE, []
 
-        output = await tool.ainvoke(args)
-        output_text = self._tool_output_text(output)
+        # Invoking with a tool call returns a ToolMessage, which carries the
+        # tool's structured results (its artifact) as well as its text.
+        tool_message = await tool.ainvoke(
+            {"name": tool.name, "args": args, "id": "direct-search", "type": "tool_call"}
+        )
+        output_text = tool_message.text
         summary = await self.llm.ainvoke([
             SystemMessage(content=SUMMARY_PROMPT.format(results=output_text)),
             HumanMessage(content=messages[-1].text if messages else ""),
         ])
-        return summary.text or output_text, [{"tool": tool.name, "output": output_text}]
+        return summary.text or output_text, [tool_message]
 
     @staticmethod
     def _direct_search_call(
@@ -157,17 +181,6 @@ class SearchAgent:
             if "query" in (tool.args or {}):
                 return tool, {"query": f"{cuisine} restaurants in {location}".strip()}
         return None, {}
-
-    @staticmethod
-    def _tool_output_text(output: Any) -> str:
-        """Flatten a tool result (a string or a list of content blocks) to text."""
-        if isinstance(output, str):
-            return output
-        if isinstance(output, list):
-            return "\n".join(
-                block.get("text", "") if isinstance(block, dict) else str(block) for block in output
-            )
-        return str(output)
 
     @staticmethod
     def _entity_hint(entities: Dict[str, Any]) -> str:
