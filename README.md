@@ -25,8 +25,9 @@ MCP server (Go, :8080/mcp)        osm_restaurant_search → OpenStreetMap (free,
 
 ## Running it locally
 
-You need Go 1.21+, Python 3.11+, Node 20+ and an OpenAI API key (or a local
-model through Ollama; see below). A Google Places API key is optional: without
+You need Go 1.21+, Python 3.11+, Node 20+ and a model for the agent: Claude,
+a free local model through Ollama, or OpenAI (see below). A Google Places API
+key is optional: without
 one, restaurant search uses OpenStreetMap, which is free but has no ratings or
 prices. Start each service in its own terminal.
 
@@ -46,18 +47,23 @@ of `go run`.
 cd "AI Agent/agents"
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env   # then set OPENAI_API_KEY
-uvicorn app.main:app --port 8001
+cp .env.example .env
 ```
 
-To use a free local model instead of OpenAI, install [Ollama](https://ollama.com),
-run `ollama pull qwen2.5`, and start the agent with:
+Then choose the model with `LLM_PROVIDER`, either in `.env` or in front of the
+start command:
 
-```bash
-OPENAI_BASE_URL=http://localhost:11434/v1 OPENAI_API_KEY=ollama OPENAI_MODEL=qwen2.5 uvicorn app.main:app --port 8001
-```
+| Provider | Setup | Start |
+|---|---|---|
+| **Claude** | A [Claude Console](https://platform.claude.com) account with credit (billed separately from a claude.ai subscription). Sign in with `ant auth login`, or set `ANTHROPIC_API_KEY`. | `LLM_PROVIDER=anthropic uvicorn app.main:app --port 8001` |
+| **Ollama** (free, local) | Install [Ollama](https://ollama.com), keep it running, and `ollama pull qwen2.5`. | `LLM_PROVIDER=ollama uvicorn app.main:app --port 8001` |
+| **OpenAI** | Set `OPENAI_API_KEY`. | `uvicorn app.main:app --port 8001` |
 
-Local models are slower and less reliable at choosing and calling tools.
+Claude uses Claude Opus 5.5 at `medium` effort by default; change it with
+`ANTHROPIC_MODEL` (for example `claude-haiku-5-5`, the cheapest) and
+`ANTHROPIC_EFFORT` (`low` to `max`). Requests Claude declines on safety grounds
+are retried on another model automatically (server-side fallbacks). Local
+models are slower and less reliable at choosing and calling tools.
 
 **3. API gateway**
 

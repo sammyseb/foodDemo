@@ -19,7 +19,22 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8001
     
-    # LLM - OpenAI
+    # Which model provider to use: "anthropic" (Claude), "ollama" (a local
+    # model) or "openai" (OpenAI or any OpenAI-compatible service).
+    llm_provider: str = "openai"
+
+    # LLM - Anthropic (Claude). Credentials come from ANTHROPIC_API_KEY or an
+    # `ant auth login` profile, which the Anthropic SDK finds by itself.
+    anthropic_model: str = "claude-opus-5-5"
+    anthropic_effort: str = "medium"  # low | medium | high | xhigh | max
+    anthropic_max_tokens: int = 16000
+
+    # LLM - Ollama (local models through its OpenAI-compatible API)
+    ollama_base_url: str = "http://localhost:11434/v1"
+    ollama_model: str = "qwen2.5"
+
+    # LLM - OpenAI (OPENAI_BASE_URL, read by the OpenAI SDK, points it at
+    # another OpenAI-compatible service)
     openai_api_key: str = ""
     openai_model: str = "gpt-4o"
     openai_temperature: float = 0.7

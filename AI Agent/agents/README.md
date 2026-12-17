@@ -90,7 +90,8 @@ uv sync
 # Copy environment file
 cp .env.example .env
 
-# Edit .env and add your OpenAI API key
+# Edit .env: set LLM_PROVIDER to anthropic (Claude), ollama or openai,
+# and the key or sign-in that provider needs (see the top-level README)
 nano .env
 ```
 
