@@ -74,6 +74,7 @@ def make_execute_search(search: SearchAgent) -> Callable:
         return {
             "tool_outputs": result["tool_outputs"],
             "restaurants": result.get("restaurants", []),
+            "search_trace": result.get("trace", {}),
             "final_response": response,
             "messages": [AIMessage(content=response)],
         }

@@ -55,6 +55,7 @@ def create_turn_input(message: str) -> Dict[str, Any]:
         "entities": {},
         "tool_outputs": [],
         "restaurants": [],
+        "search_trace": {},
         "final_response": "",
         "error": None,
     }

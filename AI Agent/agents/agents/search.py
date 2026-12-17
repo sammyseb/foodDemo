@@ -125,15 +125,27 @@ class SearchAgent:
         )
         response = final.text if final else ""
 
+        # What the model itself chose to do (evals score this, before the safeguard).
+        model_tool_calls = [
+            {"name": call["name"], "args": call["args"]}
+            for m in new_messages
+            if isinstance(m, AIMessage)
+            for call in m.tool_calls
+        ]
+        searched_by = "model" if tool_messages else None
+
         if not tool_messages:
             # The model answered without searching, so its answer may be
             # invented. Search directly with the router's entities instead.
             response, tool_messages = await self._search_without_model(messages, entities, response)
+            if tool_messages:
+                searched_by = "safeguard"
 
         return {
             "response": response,
             "tool_outputs": [{"tool": m.name, "output": m.text} for m in tool_messages],
             "restaurants": restaurants_from(tool_messages),
+            "trace": {"searched_by": searched_by, "model_tool_calls": model_tool_calls},
         }
 
     async def _search_without_model(

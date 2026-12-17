@@ -37,6 +37,8 @@ async def test_answer_without_search_is_replaced_by_a_real_search():
     assert result["tool_outputs"][0]["tool"] == "osm_restaurant_search"
     assert "1 Real St, Seattle" in result["tool_outputs"][0]["output"]
     assert "Cuisine: italian" in result["tool_outputs"][0]["output"]
+    assert result["trace"]["searched_by"] == "safeguard"
+    assert result["trace"]["model_tool_calls"] == []
     summary_prompt = model.calls[-1][0].text
     assert "Real Place" in summary_prompt and "ONLY these" in summary_prompt
     assert "Canlis" not in result["response"]
@@ -55,7 +57,9 @@ async def test_no_place_on_first_question_asks_where():
     model = scripted(INVENTED)
     agent = SearchAgent(model, FakeToolFactory([osm_restaurant_search]))
     result = await agent.ainvoke([HumanMessage(content="I'm hungry, recommend something")], {})
-    assert result == {"response": ASK_LOCATION_MESSAGE, "tool_outputs": [], "restaurants": []}
+    assert result["response"] == ASK_LOCATION_MESSAGE
+    assert result["tool_outputs"] == [] and result["restaurants"] == []
+    assert result["trace"] == {"searched_by": None, "model_tool_calls": []}
 
 
 async def test_follow_up_without_place_keeps_models_answer():

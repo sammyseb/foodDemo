@@ -111,6 +111,10 @@ cd "AI Agent/api-gateway" && pytest
 cd "AI Agent/web-client" && npx vitest run && npm run build
 ```
 
+To measure answer quality with a real model (tool selection, relevance,
+latency) on 120 labelled questions, see
+[`AI Agent/agents/evals`](AI%20Agent/agents/evals/README.md).
+
 None of the tests need API keys: the Python tests use a scripted model and a
 fake agent, and the Go tests use stand-in Places and OpenStreetMap APIs.
 
