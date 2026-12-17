@@ -6,7 +6,7 @@ A restaurant-finding chat assistant, built from four services:
 web-client (React, :5173)
    │  POST /api/v1/auth/login, /api/v1/chat/stream (SSE)
    ▼
-api-gateway (FastAPI, :8000)      demo login (JWT), rate limiting
+api-gateway (FastAPI, :8000)      accounts, saved chats, daily limits (SQLite)
    │  POST /agent/chat/stream (SSE)
    ▼
 agents (LangGraph + OpenAI, :8001)   intent routing, search agent, session memory
@@ -71,7 +71,7 @@ models are slower and less reliable at choosing and calling tools.
 cd "AI Agent/api-gateway"
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env   # set JWT_SECRET; DEMO_PASSWORD defaults to "demo"
+cp .env.example .env   # set JWT_SECRET (see the note below)
 uvicorn app.main:app --port 8000
 ```
 
@@ -83,8 +83,8 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and sign in with any email and the demo password
-(`demo` unless you changed `DEMO_PASSWORD`).
+Open http://localhost:5173, choose **Create account**, and sign up with your
+name, email and a password of at least 8 characters.
 
 | Page | What it does |
 |---|---|
@@ -116,8 +116,14 @@ fake agent, and the Go tests use stand-in Places and OpenStreetMap APIs.
 
 ## Notes
 
-- The login is a demo: any email signs in with `DEMO_PASSWORD`. Replace it
-  with a real user store before exposing the gateway anywhere public.
+- Accounts, saved chats and daily usage are stored by the gateway in a SQLite
+  file (`DATABASE_PATH`, default `AI Agent/api-gateway/data/gateway.db`).
+  Passwords are stored as salted scrypt hashes.
+- Set `JWT_SECRET` to a long random value before anyone else uses the app
+  (the gateway warns while it's the default), e.g.
+  `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`.
+- Each account can send `DAILY_MESSAGE_LIMIT` chat messages a day (default
+  50), since each one spends AI credit. Explore searches don't count.
 - Conversation history is kept in the agent's memory, per session, and is lost
   when the agent restarts.
 - The free search uses OpenStreetMap's Nominatim service, which allows at most
@@ -126,8 +132,9 @@ fake agent, and the Go tests use stand-in Places and OpenStreetMap APIs.
   run your own Nominatim.
 - `GOOGLE_PLACES_API_URL` and `OSM_NOMINATIM_URL` point the MCP server at other
   API URLs (used by tests; leave them unset normally).
-- Saved chats (the **Inbox**) are kept in the browser, per user, up to 50
-  each. The assistant's own memory of a conversation is lost when the agent
+- Saved chats (the **Inbox**) are stored on the server per account (the 50
+  most recent), so they follow you to any browser; logging out removes the
+  browser's copy. The assistant's own memory of a conversation is lost when the agent
   restarts, so a reopened old chat keeps its messages but the assistant starts
   without their context.
 - Restaurant cards show Google photos, ratings and prices only when the MCP

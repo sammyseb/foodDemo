@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { conversationsOf, useChatStore } from '@/features/chat/stores/chatStore';
+import { removeConversation } from '@/features/chat/sync';
 import { plainPreview, relativeTime } from '@/shared/utils/text';
 import { MessageCircle, SquarePen, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useMemo } from 'react';
@@ -8,7 +9,6 @@ import { Link } from 'react-router-dom';
 export function InboxPage() {
   const userId = useAuthStore((s) => s.user?.id);
   const all = useChatStore((s) => s.conversations);
-  const deleteConversation = useChatStore((s) => s.deleteConversation);
   const conversations = useMemo(() => conversationsOf(all, userId), [all, userId]);
 
   return (
@@ -61,7 +61,7 @@ export function InboxPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (window.confirm(`Delete "${c.title}"?`)) deleteConversation(c.id);
+                    if (window.confirm(`Delete "${c.title}"?`)) void removeConversation(c.id);
                   }}
                   aria-label={`Delete conversation ${c.title}`}
                   className="rounded p-1.5 text-gray-400 opacity-60 hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"

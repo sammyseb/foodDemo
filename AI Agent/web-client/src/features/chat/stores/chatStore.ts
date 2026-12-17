@@ -15,6 +15,10 @@ interface ChatState {
   addMessage: (conversationId: string, message: Omit<ChatMessage, 'id' | 'timestamp'>) => void;
   updateLastMessage: (conversationId: string, updates: Partial<ChatMessage>) => void;
   deleteConversation: (conversationId: string) => void;
+  /** Merge a user's conversations from the server, keeping whichever copy is newer. */
+  mergeConversations: (ownerId: string, fromServer: Omit<Conversation, 'ownerId'>[]) => Conversation[];
+  /** Forget a user's conversations in this browser (they stay on the server). */
+  clearConversations: (ownerId: string) => void;
   setPending: (conversationId: string | null) => void;
   setError: (error: string | null) => void;
 }
@@ -78,6 +82,38 @@ export const useChatStore = create<ChatState>()(
           delete conversations[conversationId];
           return { conversations };
         }),
+
+      mergeConversations: (ownerId, fromServer) => {
+        // Returns this browser's conversations that are newer than (or missing
+        // from) the server's copy, so the caller can upload them.
+        const toUpload: Conversation[] = [];
+        set((state) => {
+          const conversations = { ...state.conversations };
+          const serverIds = new Set(fromServer.map((c) => c.id));
+          for (const remote of fromServer) {
+            const local = conversations[remote.id];
+            if (!local || local.ownerId !== ownerId || local.updatedAt <= remote.updatedAt) {
+              conversations[remote.id] = { ...remote, ownerId };
+            } else {
+              toUpload.push(local);
+            }
+          }
+          for (const local of Object.values(conversations)) {
+            if (local.ownerId === ownerId && !serverIds.has(local.id) && local.messages.length > 0) {
+              toUpload.push(local);
+            }
+          }
+          return { conversations };
+        });
+        return toUpload;
+      },
+
+      clearConversations: (ownerId) =>
+        set((state) => ({
+          conversations: Object.fromEntries(
+            Object.entries(state.conversations).filter(([, c]) => c.ownerId !== ownerId)
+          ),
+        })),
 
       setPending: (pendingId) => set({ pendingId }),
       setError: (error) => set({ error }),

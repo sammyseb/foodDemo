@@ -17,11 +17,27 @@ function authHeaders(): HeadersInit {
   };
 }
 
+/** The API refused the request and said why (e.g. the daily message limit). */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 async function checkResponse(response: Response, action: string): Promise<void> {
   if (response.status === 401 || response.status === 403) {
     throw new UnauthorizedError();
   }
   if (!response.ok) {
+    const detail = await response
+      .json()
+      .then((body) => (typeof body?.detail === 'string' ? body.detail : undefined))
+      .catch(() => undefined);
+    if (detail && response.status === 429) throw new ApiError(detail, response.status);
     throw new Error(`Failed to ${action} (HTTP ${response.status})`);
   }
 }

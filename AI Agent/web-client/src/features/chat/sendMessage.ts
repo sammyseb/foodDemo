@@ -1,6 +1,7 @@
 import { useAuthStore } from '@/features/auth/stores/authStore';
-import { streamChatMessage, UnauthorizedError } from '@/services/api/chat';
+import { ApiError, streamChatMessage, UnauthorizedError } from '@/services/api/chat';
 import { useChatStore } from './stores/chatStore';
+import { saveToServer } from './sync';
 
 const ERROR_REPLY = 'Sorry, something went wrong. Please try again.';
 
@@ -43,9 +44,16 @@ export async function sendMessage(conversationId: string, text: string): Promise
       useAuthStore.getState().logout();
       return;
     }
-    useChatStore.getState().setError(error instanceof Error ? error.message : 'Failed to send message');
-    if (!reply) useChatStore.getState().updateLastMessage(conversationId, { content: ERROR_REPLY });
+    const message = error instanceof Error ? error.message : 'Failed to send message';
+    useChatStore.getState().setError(message);
+    // Show the server's own explanation when it gave one (e.g. the daily limit).
+    if (!reply) {
+      useChatStore
+        .getState()
+        .updateLastMessage(conversationId, { content: error instanceof ApiError ? error.message : ERROR_REPLY });
+    }
   } finally {
     useChatStore.getState().setPending(null);
+    void saveToServer(conversationId);
   }
 }
