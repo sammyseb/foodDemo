@@ -25,7 +25,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["app", "clients", "dependencies", "middleware", "models", "routers", "services"]
+packages = ["app", "clients", "db", "dependencies", "middleware", "models", "routers", "services"]
 
 [build-system]
 requires = ["hatchling"]

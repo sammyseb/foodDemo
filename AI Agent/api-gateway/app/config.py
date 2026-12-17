@@ -7,6 +7,9 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode
 
 
+DEFAULT_JWT_SECRET = "change-this-secret-in-production"
+
+
 class Settings(BaseSettings):
     """Application settings."""
     
@@ -20,13 +23,18 @@ class Settings(BaseSettings):
     port: int = 8000
     
     # JWT
-    jwt_secret: str = "change-this-secret-in-production"
+    jwt_secret: str = DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
     jwt_expiration_minutes: int = 60
 
-    # Demo login: any email signs in with this password.
-    # Replace with a real user store before using this anywhere public.
-    demo_password: str = "demo"
+    # Accounts and saved chats are kept in this SQLite file
+    database_path: str = "data/gateway.db"
+
+    # Chat messages each account may send per day (each one spends AI credit)
+    daily_message_limit: int = 50
+
+    # Saved conversations kept per account
+    max_conversations: int = 50
     
     # Rate Limiting
     rate_limit_per_minute: int = 60
