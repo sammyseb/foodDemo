@@ -7,20 +7,34 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 )
 
+// DefaultPlacesBaseURL is the Google Places API (v1) endpoint.
+const DefaultPlacesBaseURL = "https://places.googleapis.com/v1"
+
+// placesFieldMask lists the place fields requested from the API.
+const placesFieldMask = "places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.types,places.priceLevel"
+
 // GooglePlacesClient handles Google Places API requests
 type GooglePlacesClient struct {
-	APIKey string
+	APIKey  string
+	BaseURL string
 }
 
-// NewGooglePlacesClient creates a new Google Places API client
+// NewGooglePlacesClient creates a new Google Places API client.
+// The GOOGLE_PLACES_API_URL environment variable overrides the API base URL,
+// which lets tests and local demos point the server at a stand-in API.
 func NewGooglePlacesClient(apiKey string) *GooglePlacesClient {
-	return &GooglePlacesClient{APIKey: apiKey}
+	baseURL := os.Getenv("GOOGLE_PLACES_API_URL")
+	if baseURL == "" {
+		baseURL = DefaultPlacesBaseURL
+	}
+	return &GooglePlacesClient{APIKey: apiKey, BaseURL: strings.TrimRight(baseURL, "/")}
 }
 
 // DisplayName represents the display name object from the API
@@ -76,30 +90,32 @@ type SearchResponse struct {
 	Status  string         `json:"status"`
 }
 
-// SearchText searches for places using the new Google Places API (v1)
-func (c *GooglePlacesClient) SearchText(query string) ([]SearchResult, error) {
-	url := "https://places.googleapis.com/v1/places:searchText"
+// placesAPIResponse is the subset of the Places API response this server uses.
+type placesAPIResponse struct {
+	Places []struct {
+		DisplayName DisplayName `json:"displayName"`
+		Address     string      `json:"formattedAddress"`
+		Rating      float64     `json:"rating"`
+		UserRatings int         `json:"userRatingCount"`
+		Types       []string    `json:"types"`
+		PriceLevel  string      `json:"priceLevel"`
+	} `json:"places"`
+}
 
-	// Request body
-	body := map[string]interface{}{
-		"textQuery": query,
-	}
-	bodyBytes, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal request: %w", err)
-	}
-
-	req, err := http.NewRequest("POST", url, bytes.NewReader(bodyBytes))
+// post sends a request to a Places API endpoint and decodes the response.
+// A non-2xx status is returned as an error so callers never mistake an API
+// failure (such as a bad key) for an empty result.
+func (c *GooglePlacesClient) post(endpoint string, body []byte) (*placesAPIResponse, error) {
+	req, err := http.NewRequest("POST", c.BaseURL+endpoint, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
 
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Goog-Api-Key", c.APIKey)
-	req.Header.Set("X-Goog-FieldMask", "places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.types,places.priceLevel")
+	req.Header.Set("X-Goog-FieldMask", placesFieldMask)
 
-	client := &http.Client{}
-	resp, err := client.Do(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to make request: %w", err)
 	}
@@ -110,23 +126,38 @@ func (c *GooglePlacesClient) SearchText(query string) ([]SearchResult, error) {
 		return nil, fmt.Errorf("failed to read response: %w", err)
 	}
 
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return nil, fmt.Errorf("places API returned HTTP %d: %s", resp.StatusCode, string(respBody[:min(300, len(respBody))]))
+	}
+
 	// Check if response is HTML (error page) instead of JSON
 	if len(respBody) > 0 && respBody[0] == '<' {
 		return nil, fmt.Errorf("API returned HTML error page: %s", string(respBody[:min(200, len(respBody))]))
 	}
 
-	var apiResp struct {
-		Places []struct {
-			DisplayName DisplayName `json:"displayName"`
-			Address     string      `json:"formattedAddress"`
-			Rating      float64     `json:"rating"`
-			UserRatings int         `json:"userRatingCount"`
-			Types       []string    `json:"types"`
-			PriceLevel  string      `json:"priceLevel"`
-		} `json:"places"`
-	}
+	var apiResp placesAPIResponse
 	if err := json.Unmarshal(respBody, &apiResp); err != nil {
 		return nil, fmt.Errorf("failed to parse response: %w - raw response: %s", err, string(respBody[:min(200, len(respBody))]))
+	}
+	return &apiResp, nil
+}
+
+// SearchText searches for places using the new Google Places API (v1)
+func (c *GooglePlacesClient) SearchText(query string) ([]SearchResult, error) {
+	endpoint := "/places:searchText"
+
+	// Request body
+	body := map[string]interface{}{
+		"textQuery": query,
+	}
+	bodyBytes, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal request: %w", err)
+	}
+
+	apiResp, err := c.post(endpoint, bodyBytes)
+	if err != nil {
+		return nil, err
 	}
 
 	// Transform response to our format
@@ -147,7 +178,7 @@ func (c *GooglePlacesClient) SearchText(query string) ([]SearchResult, error) {
 
 // SearchNearby searches for places near a location using the new Google Places API (v1)
 func (c *GooglePlacesClient) SearchNearby(location string, radius int, placeType string) ([]SearchResult, error) {
-	url := "https://places.googleapis.com/v1/places:searchNearby"
+	endpoint := "/places:searchNearby"
 
 	// Parse location
 	var lat, lng float64
@@ -178,44 +209,9 @@ func (c *GooglePlacesClient) SearchNearby(location string, radius int, placeType
 		return nil, fmt.Errorf("failed to marshal request: %w", err)
 	}
 
-	req, err := http.NewRequest("POST", url, bytes.NewReader(bodyBytes))
+	apiResp, err := c.post(endpoint, bodyBytes)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Goog-Api-Key", c.APIKey)
-	req.Header.Set("X-Goog-FieldMask", "places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.types,places.priceLevel")
-
-	client := &http.Client{}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to make request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	respBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response: %w", err)
-	}
-
-	// Check if response is HTML (error page) instead of JSON
-	if len(respBody) > 0 && respBody[0] == '<' {
-		return nil, fmt.Errorf("API returned HTML error page: %s", string(respBody[:min(200, len(respBody))]))
-	}
-
-	var apiResp struct {
-		Places []struct {
-			DisplayName DisplayName `json:"displayName"`
-			Address     string      `json:"formattedAddress"`
-			Rating      float64     `json:"rating"`
-			UserRatings int         `json:"userRatingCount"`
-			Types       []string    `json:"types"`
-			PriceLevel  string      `json:"priceLevel"`
-		} `json:"places"`
-	}
-	if err := json.Unmarshal(respBody, &apiResp); err != nil {
-		return nil, fmt.Errorf("failed to parse response: %w - raw response: %s", err, string(respBody[:min(200, len(respBody))]))
+		return nil, err
 	}
 
 	// Transform response to our format

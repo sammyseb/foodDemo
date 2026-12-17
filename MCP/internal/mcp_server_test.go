@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -44,11 +45,47 @@ func TestGooglePlacesClient_SearchText(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	// Create client with test API key
 	client := NewGooglePlacesClient("test_api_key")
+	client.BaseURL = ts.URL
 
-	// Test SearchText would need the mock URL - for now test the structure
-	_ = client
+	got, err := client.SearchText("restaurants in Test City")
+	if err != nil {
+		t.Fatalf("SearchText returned error: %v", err)
+	}
+	if len(got) != 1 || got[0].DisplayName.Text != "Test Restaurant" || got[0].Rating != 4.5 {
+		t.Fatalf("unexpected results: %+v", got)
+	}
+}
+
+func TestGooglePlacesClient_APIErrorIsReturned(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte(`{"error":{"code":400,"message":"API key not valid."}}`))
+	}))
+	defer ts.Close()
+
+	client := NewGooglePlacesClient("bad_key")
+	client.BaseURL = ts.URL
+
+	got, err := client.SearchText("pizza")
+	if err == nil {
+		t.Fatalf("expected an error for HTTP 400, got results %+v", got)
+	}
+	if !strings.Contains(err.Error(), "HTTP 400") || !strings.Contains(err.Error(), "API key not valid") {
+		t.Fatalf("error should carry the status and API message, got: %v", err)
+	}
+}
+
+func TestNewGooglePlacesClient_BaseURLFromEnv(t *testing.T) {
+	t.Setenv("GOOGLE_PLACES_API_URL", "http://example.test/v1/")
+	if got := NewGooglePlacesClient("k").BaseURL; got != "http://example.test/v1" {
+		t.Fatalf("BaseURL = %q", got)
+	}
+	t.Setenv("GOOGLE_PLACES_API_URL", "")
+	if got := NewGooglePlacesClient("k").BaseURL; got != DefaultPlacesBaseURL {
+		t.Fatalf("default BaseURL = %q", got)
+	}
 }
 
 func TestGooglePlacesClient_SearchNearby(t *testing.T) {
@@ -72,7 +109,19 @@ func TestGooglePlacesClient_SearchNearby(t *testing.T) {
 	defer ts.Close()
 
 	client := NewGooglePlacesClient("test_api_key")
-	_ = client
+	client.BaseURL = ts.URL
+
+	got, err := client.SearchNearby("37.7749,-122.4194", 500, "cafe")
+	if err != nil {
+		t.Fatalf("SearchNearby returned error: %v", err)
+	}
+	if len(got) != 1 || got[0].DisplayName.Text != "Nearby Cafe" {
+		t.Fatalf("unexpected results: %+v", got)
+	}
+
+	if _, err := client.SearchNearby("not-a-location", 500, "cafe"); err == nil {
+		t.Fatal("expected an error for a malformed location")
+	}
 }
 
 func TestSearchResult_Structure(t *testing.T) {

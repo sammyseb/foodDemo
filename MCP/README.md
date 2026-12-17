@@ -74,6 +74,12 @@ The API key is resolved in the following order (highest to lowest priority):
 2. Config file: `google_api_key`
 3. MCP_GOOGLE_PLACES_GOOGLE_API_KEY (alternative env var)
 
+### Places API URL
+
+`GOOGLE_PLACES_API_URL` overrides the Places API base URL (default
+`https://places.googleapis.com/v1`). Tests and local demos use it to point the
+server at a stand-in API; leave it unset normally.
+
 ## Usage
 
 ### CLI Search Command
