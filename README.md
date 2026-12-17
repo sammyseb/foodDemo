@@ -86,6 +86,13 @@ npm run dev
 Open http://localhost:5173 and sign in with any email and the demo password
 (`demo` unless you changed `DEMO_PASSWORD`).
 
+| Page | What it does |
+|---|---|
+| **Home** | Ask a question, try a suggestion, browse by cuisine, reopen recent chats |
+| **Chat** | Talk to the assistant; results appear as restaurant cards |
+| **Explore** | Browse restaurants by place, cuisine and type (no AI, so it's fast) |
+| **Inbox** | Your saved conversations; open one to continue it, or delete it |
+
 ## Tests
 
 ```bash
@@ -119,5 +126,10 @@ fake agent, and the Go tests use stand-in Places and OpenStreetMap APIs.
   run your own Nominatim.
 - `GOOGLE_PLACES_API_URL` and `OSM_NOMINATIM_URL` point the MCP server at other
   API URLs (used by tests; leave them unset normally).
-- The web client's **Search** page still shows built-in sample data; only the
-  **Chat** page talks to the backend.
+- Saved chats (the **Inbox**) are kept in the browser, per user, up to 50
+  each. The assistant's own memory of a conversation is lost when the agent
+  restarts, so a reopened old chat keeps its messages but the assistant starts
+  without their context.
+- Restaurant cards show Google photos, ratings and prices only when the MCP
+  server has a Google key; each photo lookup is a billed Places request.
+  Without one, cards show an OpenStreetMap map preview instead.

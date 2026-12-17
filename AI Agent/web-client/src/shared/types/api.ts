@@ -16,8 +16,19 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
-  timestamp: Date;
+  timestamp: Date | string;
   restaurants?: Restaurant[];
+}
+
+/** A saved conversation (listed in the Inbox). Its id is also the server session ID. */
+export interface Conversation {
+  id: string;
+  /** The user it belongs to, so people sharing a browser don't see each other's chats */
+  ownerId: string;
+  title: string;
+  messages: ChatMessage[];
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ChatRequest {

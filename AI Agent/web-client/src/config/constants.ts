@@ -7,13 +7,32 @@ export const API_ENDPOINTS = {
   AUTH_LOGOUT: '/auth/logout',
   CHAT: '/chat',
   CHAT_STREAM: '/chat/stream',
+  SEARCH: '/search',
   HEALTH: '/health',
 } as const;
 
 export const CHAT_SUGGESTIONS = [
-  'Find Italian restaurants in San Francisco',
-  'What are the best sushi places near me?',
-  'Show me Thai restaurants with outdoor seating',
-  'Find romantic dinner spots in downtown',
-  'What are good vegan restaurants?',
+  'Find Italian restaurants in Seattle',
+  'Where can I get sushi in Capitol Hill, Seattle?',
+  'Cheap Thai food in Boston',
+  'Vegan restaurants in Portland',
+] as const;
+
+/** Cuisines offered as quick filters on Home and Explore. */
+export const CUISINES = [
+  { id: 'italian', label: 'Italian', emoji: '🍝' },
+  { id: 'japanese', label: 'Japanese', emoji: '🍣' },
+  { id: 'mexican', label: 'Mexican', emoji: '🌮' },
+  { id: 'thai', label: 'Thai', emoji: '🍜' },
+  { id: 'indian', label: 'Indian', emoji: '🍛' },
+  { id: 'chinese', label: 'Chinese', emoji: '🥟' },
+  { id: 'pizza', label: 'Pizza', emoji: '🍕' },
+  { id: 'vegan', label: 'Vegan', emoji: '🥗' },
+] as const;
+
+export const PLACE_TYPES = [
+  { id: 'restaurant', label: 'Restaurants' },
+  { id: 'cafe', label: 'Cafés' },
+  { id: 'fast_food', label: 'Fast food' },
+  { id: 'bar', label: 'Bars' },
 ] as const;

@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from agents.factory import AgentFactory
+from agents.search import search_restaurants
 from app.config import get_settings
 from graph.builder import create_agent_graph, create_turn_input, session_config
 
@@ -78,6 +79,21 @@ class ChatResponse(BaseModel):
     restaurants: list[dict] = []
 
 
+class SearchRequest(BaseModel):
+    """Direct restaurant search (no model), for browsing pages."""
+
+    location: str = Field(..., min_length=1, max_length=200)
+    cuisine: str = Field("", max_length=50)
+    place_type: str = Field("", max_length=30)
+    radius: Optional[int] = Field(None, ge=100, le=10000)
+    limit: Optional[int] = Field(None, ge=1, le=25)
+
+
+class SearchResponse(BaseModel):
+    restaurants: list[dict]
+    source: Optional[str] = None
+
+
 def _sse(payload) -> str:
     """Format one Server-Sent Events message."""
     return f"data: {json.dumps(payload)}\n\n"
@@ -98,6 +114,27 @@ async def health_check():
 async def readiness_check():
     """Readiness check endpoint."""
     return {"status": "ready"}
+
+
+@app.post("/agent/search", response_model=SearchResponse)
+async def search(request: SearchRequest):
+    """Search restaurants directly with the MCP tools, without the model."""
+    try:
+        result = await search_restaurants(
+            app_state.factory.tool_factory,
+            location=request.location,
+            cuisine=request.cuisine,
+            place_type=request.place_type,
+            radius=request.radius,
+            limit=request.limit,
+        )
+    except Exception as e:
+        logger.exception("Search failed")
+        raise HTTPException(status_code=502, detail="The restaurant search is unavailable.") from e
+    if result["error"]:
+        raise HTTPException(status_code=422 if "could not find a place" in result["error"] else 502,
+                            detail=result["error"])
+    return SearchResponse(restaurants=result["restaurants"], source=result["source"])
 
 
 # Chat endpoints

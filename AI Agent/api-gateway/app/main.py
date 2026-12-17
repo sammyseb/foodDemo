@@ -13,7 +13,7 @@ from app.constants import API_TITLE, API_VERSION
 from middleware.logging import LoggingMiddleware
 from middleware.error_handler import ErrorHandlerMiddleware
 from dependencies.rate_limit import limiter
-from routers import auth_router, chat_router
+from routers import auth_router, chat_router, search_router
 
 # Configure logging
 logging.basicConfig(level=settings.log_level)
@@ -54,6 +54,7 @@ app.add_middleware(
 # Include routers
 app.include_router(auth_router, prefix="/api/v1", tags=["Auth"])
 app.include_router(chat_router, prefix="/api/v1", tags=["Chat"])
+app.include_router(search_router, prefix="/api/v1", tags=["Search"])
 
 
 # Health check endpoints

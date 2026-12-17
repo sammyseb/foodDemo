@@ -12,6 +12,15 @@ class AgentError(Exception):
     """The agent service was unreachable or returned an error."""
 
 
+class AgentRequestError(AgentError):
+    """The agent rejected the request (e.g. an unknown place)."""
+
+    def __init__(self, status: int, detail: str):
+        super().__init__(detail)
+        self.status = status
+        self.detail = detail
+
+
 class AgentTimeoutError(AgentError):
     """The agent took longer than the configured timeout to answer."""
 
@@ -80,6 +89,24 @@ class AgentClient:
                     f"{self.agent_url}/agent/chat",
                     json={"message": message, "session_id": session_id, "user_id": user_id},
                 ) as response:
+                    if response.status != 200:
+                        raise AgentError(f"Agent returned HTTP {response.status}: {await response.text()}")
+                    return await response.json()
+        except asyncio.TimeoutError as e:
+            raise self._timed_out() from e
+        except aiohttp.ClientError as e:
+            raise AgentError(f"Could not reach the agent service: {e}") from e
+
+
+    async def search(self, **params) -> dict:
+        """Run a direct restaurant search (no model) on the agent service."""
+        try:
+            async with aiohttp.ClientSession(timeout=self.timeout) as session:
+                async with session.post(f"{self.agent_url}/agent/search", json=params) as response:
+                    if response.status == 422:
+                        body = await response.json(content_type=None)
+                        detail = body.get("detail") if isinstance(body, dict) else None
+                        raise AgentRequestError(422, detail if isinstance(detail, str) else "Invalid search.")
                     if response.status != 200:
                         raise AgentError(f"Agent returned HTTP {response.status}: {await response.text()}")
                     return await response.json()

@@ -196,3 +196,41 @@ class SearchAgent:
         }
         parts = [f"{label}: {entities[key]}" for key, label in labels.items() if entities.get(key)]
         return "Detected preferences - " + ", ".join(parts) if parts else ""
+
+
+async def search_restaurants(
+    tool_factory: ToolFactory,
+    location: str,
+    cuisine: str = "",
+    place_type: str = "",
+    radius: Optional[int] = None,
+    limit: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    Run a restaurant search directly, without the model (for browsing pages).
+
+    Uses Google when the MCP server offers it (photos and ratings), else
+    OpenStreetMap. Returns {"restaurants": [...], "source": ..., "error": ...}.
+    """
+    tools = {t.name: t for t in await tool_factory.get_tools()}
+    if "google_places_search" in tools:
+        what = " ".join(filter(None, [cuisine, place_type.replace("_", " ") or "restaurants"]))
+        tool, args = tools["google_places_search"], {"query": f"{what} in {location}"}
+    elif "osm_restaurant_search" in tools:
+        tool = tools["osm_restaurant_search"]
+        args = {"location": location}
+        for key, value in {"cuisine": cuisine, "place_type": place_type, "radius": radius, "limit": limit}.items():
+            if value:
+                args[key] = value
+    else:
+        return {"restaurants": [], "source": None, "error": "No restaurant search tool is available."}
+
+    message = await tool.ainvoke({"name": tool.name, "args": args, "id": "browse", "type": "tool_call"})
+    artifact = message.artifact if isinstance(message.artifact, dict) else {}
+    structured = artifact.get("structured_content") or {}
+    if getattr(message, "status", None) == "error" or not structured:
+        return {"restaurants": [], "source": None, "error": message.text or "The search failed."}
+    restaurants = restaurants_from([message])
+    if limit:
+        restaurants = restaurants[:limit]
+    return {"restaurants": restaurants, "source": structured.get("source"), "error": None}

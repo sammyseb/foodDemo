@@ -13,6 +13,12 @@ class ChatResponse(BaseModel):
     restaurants: list[dict] = []
 
 
+class SearchResponse(BaseModel):
+    """Restaurant search results."""
+    restaurants: list[dict]
+    source: Optional[str] = None
+
+
 class TokenResponse(BaseModel):
     """Login response."""
     access_token: str

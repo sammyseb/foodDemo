@@ -42,6 +42,15 @@ class FakeAgent:
         await response.write(b"data: [DONE]\n\n")
         return response
 
+    async def search(self, request):
+        body = await request.json()
+        self.requests.append(body)
+        if body["location"] == "Nowhere":
+            return web.json_response({"detail": 'could not find a place called "Nowhere"'}, status=422)
+        if self.status != 200:
+            return web.Response(status=self.status, text="agent exploded")
+        return web.json_response({"restaurants": [{"id": "osm:node/1", "name": "Real Place"}], "source": "openstreetmap"})
+
     async def chat(self, request):
         body = await request.json()
         self.requests.append(body)
@@ -57,6 +66,7 @@ async def fake_agent(monkeypatch):
     aio_app = web.Application()
     aio_app.router.add_post("/agent/chat/stream", agent.stream)
     aio_app.router.add_post("/agent/chat", agent.chat)
+    aio_app.router.add_post("/agent/search", agent.search)
     runner = web.AppRunner(aio_app)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0)
