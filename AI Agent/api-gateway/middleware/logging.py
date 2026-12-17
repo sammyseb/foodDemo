@@ -17,20 +17,15 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         
         # Log request
         logger.info(
-            f"{request.method} {request.url.path}",
-            method=request.method,
-            path=request.url.path,
-            client=request.client.host if request.client else None,
+            "%s %s from %s",
+            request.method,
+            request.url.path,
+            request.client.host if request.client else "unknown",
         )
         
         response = await call_next(request)
         
         # Log response
-        logger.info(
-            f"{request.method} {request.url.path} - {response.status_code}",
-            method=request.method,
-            path=request.url.path,
-            status_code=response.status_code,
-        )
+        logger.info("%s %s - %s", request.method, request.url.path, response.status_code)
         
         return response

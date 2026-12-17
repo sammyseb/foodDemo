@@ -1,5 +1,6 @@
 """Authentication dependencies."""
 
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import Depends, HTTPException, status
@@ -18,6 +19,13 @@ class CurrentUser(BaseModel):
     id: str
     email: str
     name: str = ""
+
+
+def create_access_token(user: CurrentUser) -> str:
+    """Issue a signed JWT for the user, valid for `jwt_expiration_minutes`."""
+    expires = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expiration_minutes)
+    payload = {"sub": user.id, "email": user.email, "name": user.name, "exp": expires}
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
 async def get_current_user(
@@ -54,7 +62,7 @@ async def get_current_user(
         )
         
     except JWTError:
-        raise credentials_exception
+        raise credentials_exception from None
 
 
 async def get_optional_user(

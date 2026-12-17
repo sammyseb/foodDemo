@@ -1,6 +1,6 @@
 """Response models."""
 
-from typing import Optional, List, Any
+from typing import Any, Optional
 from pydantic import BaseModel
 
 
@@ -10,6 +10,14 @@ class ChatResponse(BaseModel):
     session_id: str
     intent: Optional[str] = None
     entities: Optional[dict] = None
+
+
+class TokenResponse(BaseModel):
+    """Login response."""
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: dict
 
 
 class ErrorResponse(BaseModel):

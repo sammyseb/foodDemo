@@ -35,8 +35,8 @@ class ReservationRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     """Login request."""
-    email: str
-    password: str
+    email: EmailStr
+    password: str = Field(..., min_length=1)
 
 
 class RegisterRequest(BaseModel):
