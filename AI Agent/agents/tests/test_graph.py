@@ -66,5 +66,6 @@ async def test_unreachable_mcp_server_gives_friendly_error():
 
     result = await graph.ainvoke(create_turn_input("pizza nearby"), session_config("s1"))
 
-    assert result["final_response"] == SEARCH_FAILED_MESSAGE
+    assert result["final_response"].startswith(SEARCH_FAILED_MESSAGE)
+    assert "connection refused" in result["final_response"]
     assert "connection refused" in result["error"]
