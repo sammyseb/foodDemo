@@ -1,42 +1,56 @@
 import { API_ENDPOINTS, API_URL } from '@/config';
-import type { ChatRequest, ChatResponse } from '@/shared/types';
+import type { ChatRequest, ChatResponse, StreamEvent } from '@/shared/types';
+import { createSSEParser } from './sse';
+
+/** Thrown when the API rejects the saved login token. */
+export class UnauthorizedError extends Error {
+  constructor() {
+    super('Your session has expired. Please sign in again.');
+    this.name = 'UnauthorizedError';
+  }
+}
+
+function authHeaders(): HeadersInit {
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${localStorage.getItem('auth_token') ?? ''}`,
+  };
+}
+
+async function checkResponse(response: Response, action: string): Promise<void> {
+  if (response.status === 401 || response.status === 403) {
+    throw new UnauthorizedError();
+  }
+  if (!response.ok) {
+    throw new Error(`Failed to ${action} (HTTP ${response.status})`);
+  }
+}
 
 export async function sendChatMessage(request: ChatRequest): Promise<ChatResponse> {
   const response = await fetch(`${API_URL}${API_ENDPOINTS.CHAT}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
-    },
+    headers: authHeaders(),
     body: JSON.stringify(request),
   });
-
-  if (!response.ok) {
-    throw new Error('Failed to send message');
-  }
-
+  await checkResponse(response, 'send message');
   return response.json();
 }
 
-export type StreamCallback = (data: { type: string; content?: string; session_id?: string }) => void;
-
+/**
+ * Send a message and call `onEvent` for each event the assistant streams back
+ * (see `StreamEvent`). Resolves when the stream ends; throws on HTTP errors
+ * and on a dropped connection.
+ */
 export async function streamChatMessage(
   request: ChatRequest,
-  onChunk: StreamCallback,
-  onError: (error: Error) => void
-): Promise<string> {
+  onEvent: (event: StreamEvent) => void
+): Promise<void> {
   const response = await fetch(`${API_URL}${API_ENDPOINTS.CHAT_STREAM}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
-    },
+    headers: authHeaders(),
     body: JSON.stringify(request),
   });
-
-  if (!response.ok) {
-    throw new Error('Failed to stream message');
-  }
+  await checkResponse(response, 'send message');
 
   if (!response.body) {
     throw new Error('Response body is null');
@@ -44,32 +58,16 @@ export async function streamChatMessage(
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  let sessionId = '';
+  const parse = createSSEParser();
 
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      const chunk = decoder.decode(value);
-      const lines = chunk.split('\n').filter((line) => line.startsWith('data: '));
-
-      for (const line of lines) {
-        const data = line.slice(6);
-        try {
-          const parsed = JSON.parse(data);
-          onChunk(parsed);
-          if (parsed.session_id) {
-            sessionId = parsed.session_id;
-          }
-        } catch {
-          // Skip invalid JSON
-        }
-      }
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    for (const event of parse(decoder.decode(value, { stream: true }))) {
+      onEvent(event);
     }
-  } catch (error) {
-    onError(error instanceof Error ? error : new Error('Stream error'));
   }
-
-  return sessionId;
+  for (const event of parse(decoder.decode() + '\n')) {
+    onEvent(event);
+  }
 }

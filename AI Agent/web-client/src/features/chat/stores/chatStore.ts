@@ -19,7 +19,7 @@ interface ChatState {
 
 export const useChatStore = create<ChatState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       messages: [],
       isLoading: false,
       sessionId: null,
@@ -43,10 +43,12 @@ export const useChatStore = create<ChatState>()(
       setSessionId: (sessionId) => set({ sessionId }),
       setError: (error) => set({ error }),
       
-      clearChat: () => set({ 
-        messages: [], 
-        isLoading: false, 
-        error: null 
+      // Also drop the session, so the assistant starts a fresh conversation
+      clearChat: () => set({
+        messages: [],
+        isLoading: false,
+        error: null,
+        sessionId: null
       })
     }),
     {

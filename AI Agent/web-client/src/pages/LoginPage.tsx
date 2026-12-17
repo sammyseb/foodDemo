@@ -2,6 +2,7 @@ import { APP_NAME } from '@/config';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { login } from '@/services/api/auth';
 import { Button, Card, Input } from '@/shared/components';
+import { isAxiosError } from 'axios';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -18,21 +19,18 @@ export function LoginPage() {
     setLoading(true);
 
     try {
-      // For demo purposes, accept any credentials
-      // In production, this would validate against the backend
-      const response = await login({ username: email, password });
-      storeLogin(
-        { id: '1', email, name: email.split('@')[0] },
-        response.access_token
-      );
+      const response = await login({ email, password });
+      storeLogin(response.user, response.access_token);
       navigate('/');
-    } catch {
-      // For demo, allow login without backend
-      storeLogin(
-        { id: '1', email, name: email.split('@')[0] },
-        'demo-token-12345'
-      );
-      navigate('/');
+    } catch (err) {
+      const status = isAxiosError(err) ? err.response?.status : undefined;
+      if (status === 401) {
+        setError('Incorrect email or password.');
+      } else if (status === 422) {
+        setError('Please enter a valid email address.');
+      } else {
+        setError('Could not reach the server. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -64,6 +62,12 @@ export function LoginPage() {
             placeholder="••••••••"
             required
           />
+
+          {import.meta.env.DEV && (
+            <p className="text-xs text-gray-400">
+              Demo: any email, with the password set in the API gateway&apos;s DEMO_PASSWORD (default &quot;demo&quot;).
+            </p>
+          )}
 
           {error && (
             <p className="text-sm text-red-600">{error}</p>

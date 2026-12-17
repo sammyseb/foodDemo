@@ -8,6 +8,8 @@ export interface User {
 export interface AuthResponse {
   access_token: string;
   token_type: string;
+  expires_in: number;
+  user: User;
 }
 
 export interface ChatMessage {
@@ -26,8 +28,17 @@ export interface ChatRequest {
 export interface ChatResponse {
   message: string;
   session_id: string;
-  timestamp: string;
+  intent?: string;
+  entities?: Record<string, unknown>;
 }
+
+/** Events streamed by `POST /chat/stream`, in order: session_id, intent, actions, content (or error). */
+export type StreamEvent =
+  | { type: 'session_id'; session_id: string }
+  | { type: 'intent'; data: { intent: string; entities: Record<string, unknown> } }
+  | { type: 'actions'; data: { tool: string; output: string }[] }
+  | { type: 'content'; text: string }
+  | { type: 'error'; error: string };
 
 export interface Restaurant {
   id: string;

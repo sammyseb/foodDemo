@@ -10,15 +10,6 @@ export const API_ENDPOINTS = {
   HEALTH: '/health',
 } as const;
 
-export const SSE_EVENT_TYPES = {
-  START: 'start',
-  CONTENT: 'content',
-  TOOL_CALL: 'tool_call',
-  TOOL_RESULT: 'tool_result',
-  ERROR: 'error',
-  END: 'end',
-} as const;
-
 export const CHAT_SUGGESTIONS = [
   'Find Italian restaurants in San Francisco',
   'What are the best sushi places near me?',
