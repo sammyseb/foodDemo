@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     
     # Agent Service
     agent_url: str = "http://localhost:8001"
+    # How long to wait for the agent's answer. A local model on a laptop can
+    # take several minutes; hosted models usually answer within seconds.
+    agent_timeout_seconds: int = 300
     
     # Logging
     log_level: str = "INFO"

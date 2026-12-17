@@ -94,3 +94,47 @@ async def test_chat_non_streaming_agent_failure_is_502(client, token, fake_agent
 def test_cors_origins_accepts_comma_separated_env(monkeypatch):
     monkeypatch.setenv("CORS_ORIGINS", "http://a.test, http://b.test")
     assert Settings().cors_origins == ["http://a.test", "http://b.test"]
+
+
+async def test_slow_agent_gets_a_clear_timeout_message(client, token, fake_agent, monkeypatch):
+    fake_agent.delay = 1.0
+    monkeypatch.setattr(
+        agent_client_module, "_agent_client", agent_client_module.AgentClient(fake_agent.url, timeout_seconds=0.2)
+    )
+    response = await client.post(
+        "/api/v1/chat/stream", json={"message": "pizza"}, headers={"Authorization": f"Bearer {token}"}
+    )
+    events = sse_events(response.text)
+    assert response.status_code == 200
+    assert events[-2]["type"] == "error" and "took too long" in events[-2]["error"]
+    assert events[-1] == "[DONE]"
+
+    response = await client.post("/api/v1/chat", json={"message": "pizza"}, headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 504
+    assert "took too long" in response.json()["detail"]
+
+
+async def test_slow_agent_within_the_limit_still_answers(client, token, fake_agent, monkeypatch):
+    # The limit is on silence, and a 0.5 s pause fits within 2 s.
+    fake_agent.delay = 0.5
+    monkeypatch.setattr(
+        agent_client_module, "_agent_client", agent_client_module.AgentClient(fake_agent.url, timeout_seconds=2)
+    )
+    response = await client.post(
+        "/api/v1/chat/stream", json={"message": "pizza"}, headers={"Authorization": f"Bearer {token}"}
+    )
+    assert {"type": "content", "text": "echo: pizza"} in sse_events(response.text)
+
+
+async def test_unexpected_agent_client_failure_still_ends_the_stream(client, token, monkeypatch):
+    class Broken:
+        async def chat(self, **kwargs):
+            raise RuntimeError("boom")
+            yield  # makes this an async generator
+
+    monkeypatch.setattr(agent_client_module, "_agent_client", Broken())
+    response = await client.post(
+        "/api/v1/chat/stream", json={"message": "pizza"}, headers={"Authorization": f"Bearer {token}"}
+    )
+    events = sse_events(response.text)
+    assert events[-2]["type"] == "error" and events[-1] == "[DONE]"

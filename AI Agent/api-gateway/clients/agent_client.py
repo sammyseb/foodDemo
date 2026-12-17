@@ -1,5 +1,6 @@
 """Agent client for communicating with the LangGraph agent service."""
 
+import asyncio
 import json
 from typing import AsyncIterator, Optional
 
@@ -7,19 +8,27 @@ import aiohttp
 
 from app.config import settings
 
-# Agent turns call an LLM and the MCP server, so allow plenty of time.
-AGENT_TIMEOUT = aiohttp.ClientTimeout(total=120, sock_connect=5)
-
-
 class AgentError(Exception):
     """The agent service was unreachable or returned an error."""
+
+
+class AgentTimeoutError(AgentError):
+    """The agent took longer than the configured timeout to answer."""
 
 
 class AgentClient:
     """Client for communicating with the LangGraph agent service."""
 
-    def __init__(self, agent_url: Optional[str] = None):
+    def __init__(self, agent_url: Optional[str] = None, timeout_seconds: Optional[float] = None):
         self.agent_url = (agent_url or settings.agent_url).rstrip("/")
+        self.timeout_seconds = timeout_seconds or settings.agent_timeout_seconds
+        # An agent turn calls the model and the MCP server, and the answer only
+        # arrives at the end, so the limit is on silence between data, not on
+        # the whole request.
+        self.timeout = aiohttp.ClientTimeout(total=None, sock_connect=5, sock_read=self.timeout_seconds)
+
+    def _timed_out(self) -> AgentTimeoutError:
+        return AgentTimeoutError(f"The agent did not answer within {self.timeout_seconds:g} seconds")
 
     async def chat(
         self,
@@ -34,7 +43,7 @@ class AgentClient:
         Raises AgentError if the agent can't be reached or refuses the request.
         """
         try:
-            async with aiohttp.ClientSession(timeout=AGENT_TIMEOUT) as session:
+            async with aiohttp.ClientSession(timeout=self.timeout) as session:
                 async with session.post(
                     f"{self.agent_url}/agent/chat/stream",
                     json={"message": message, "session_id": session_id, "user_id": user_id},
@@ -53,6 +62,8 @@ class AgentClient:
                             yield json.loads(data)
                         except json.JSONDecodeError:
                             continue
+        except asyncio.TimeoutError as e:
+            raise self._timed_out() from e
         except aiohttp.ClientError as e:
             raise AgentError(f"Could not reach the agent service: {e}") from e
 
@@ -64,7 +75,7 @@ class AgentClient:
     ) -> dict:
         """Send a chat message and get a single response."""
         try:
-            async with aiohttp.ClientSession(timeout=AGENT_TIMEOUT) as session:
+            async with aiohttp.ClientSession(timeout=self.timeout) as session:
                 async with session.post(
                     f"{self.agent_url}/agent/chat",
                     json={"message": message, "session_id": session_id, "user_id": user_id},
@@ -72,6 +83,8 @@ class AgentClient:
                     if response.status != 200:
                         raise AgentError(f"Agent returned HTTP {response.status}: {await response.text()}")
                     return await response.json()
+        except asyncio.TimeoutError as e:
+            raise self._timed_out() from e
         except aiohttp.ClientError as e:
             raise AgentError(f"Could not reach the agent service: {e}") from e
 

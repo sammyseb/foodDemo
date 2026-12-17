@@ -1,5 +1,6 @@
 """Gateway test fixtures: a fake agent service on a real local port."""
 
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -21,6 +22,7 @@ class FakeAgent:
     def __init__(self):
         self.requests = []
         self.status = 200
+        self.delay = 0.0  # seconds to wait before answering
 
     async def stream(self, request):
         body = await request.json()
@@ -29,8 +31,10 @@ class FakeAgent:
             return web.Response(status=self.status, text="agent exploded")
         response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
         await response.prepare(request)
+        # Like the agent: the session ID first, then silence while it works.
+        await response.write(f"data: {json.dumps({'type': 'session_id', 'session_id': body['session_id']})}\n\n".encode())
+        await asyncio.sleep(self.delay)
         for event in [
-            {"type": "session_id", "session_id": body["session_id"]},
             {"type": "intent", "data": {"intent": "search", "entities": {}}},
             {"type": "content", "text": f"echo: {body['message']}"},
         ]:
@@ -43,6 +47,7 @@ class FakeAgent:
         self.requests.append(body)
         if self.status != 200:
             return web.Response(status=self.status, text="agent exploded")
+        await asyncio.sleep(self.delay)
         return web.json_response({"message": f"echo: {body['message']}", "session_id": body["session_id"], "intent": "chat"})
 
 
@@ -57,7 +62,8 @@ async def fake_agent(monkeypatch):
     site = web.TCPSite(runner, "127.0.0.1", 0)
     await site.start()
     port = site._server.sockets[0].getsockname()[1]
-    monkeypatch.setattr(agent_client_module, "_agent_client", agent_client_module.AgentClient(f"http://127.0.0.1:{port}"))
+    agent.url = f"http://127.0.0.1:{port}"
+    monkeypatch.setattr(agent_client_module, "_agent_client", agent_client_module.AgentClient(agent.url))
     yield agent
     await runner.cleanup()
 

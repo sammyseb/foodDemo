@@ -6,7 +6,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 
-from clients.agent_client import AgentError
+from clients.agent_client import AgentError, AgentTimeoutError
 from dependencies.auth import CurrentUser, get_current_user
 from dependencies.rate_limit import limiter
 from models.request import ChatRequest
@@ -14,6 +14,16 @@ from models.response import ChatResponse
 from services.chat_service import ChatService
 
 logger = logging.getLogger(__name__)
+
+UNAVAILABLE_MESSAGE = "The restaurant assistant is unavailable. Please try again."
+TIMEOUT_MESSAGE = (
+    "The restaurant assistant took too long to answer. Please try again; "
+    "with a local model, the first answer is the slowest."
+)
+
+
+def _user_message(error: AgentError) -> str:
+    return TIMEOUT_MESSAGE if isinstance(error, AgentTimeoutError) else UNAVAILABLE_MESSAGE
 
 router = APIRouter()
 
@@ -43,8 +53,10 @@ async def chat(
     except AgentError as e:
         logger.error("Chat failed: %s", e)
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="The restaurant assistant is unavailable. Please try again.",
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT
+            if isinstance(e, AgentTimeoutError)
+            else status.HTTP_502_BAD_GATEWAY,
+            detail=_user_message(e),
         ) from e
 
     return ChatResponse(
@@ -86,7 +98,13 @@ async def chat_stream(
                 yield f"data: {json.dumps(chunk)}\n\n"
         except AgentError as e:
             logger.error("Chat stream failed: %s", e)
-            error = {"type": "error", "error": "The restaurant assistant is unavailable. Please try again."}
+            error = {"type": "error", "error": _user_message(e)}
+            yield f"data: {json.dumps(error)}\n\n"
+        except Exception:
+            # Never cut the stream off mid-response: the browser would only
+            # see a broken connection.
+            logger.exception("Chat stream failed unexpectedly")
+            error = {"type": "error", "error": UNAVAILABLE_MESSAGE}
             yield f"data: {json.dumps(error)}\n\n"
 
         yield "data: [DONE]\n\n"
