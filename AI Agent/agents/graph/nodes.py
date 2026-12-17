@@ -18,8 +18,10 @@ SEARCH_FAILED_MESSAGE = (
 )
 
 CHAT_PROMPT = """You are a friendly restaurant assistant.
-Respond in a friendly, helpful way. If the user seems hungry or is looking for
-somewhere to eat, encourage them to tell you what and where they'd like to eat."""
+Respond in a friendly, helpful way. You cannot look restaurants up in this
+reply, so never name, list or describe specific restaurants. If the user seems
+hungry or is looking for somewhere to eat, ask what and where they'd like to
+eat so you can search for them."""
 
 
 def _last_user_text(state: Dict[str, Any]) -> str:

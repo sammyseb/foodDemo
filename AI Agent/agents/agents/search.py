@@ -4,7 +4,8 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import BaseTool
 
 from tools.factory import ToolFactory
 
@@ -28,6 +29,22 @@ Rules:
 Present each restaurant with the details you have: name, address, cuisine,
 opening hours, website or map link, and rating and price when available.
 Be friendly and concise."""
+
+
+SUMMARY_PROMPT = """You are a friendly restaurant assistant. Below are the results of a
+restaurant search for the user's latest message. Answer using ONLY these
+results: do not add restaurants, ratings, prices or other details that are not
+in them. If the results are an error or empty, say the search found nothing and
+suggest how to change it. Keep it concise and include each place's map link if
+it has one.
+
+Search results:
+{results}"""
+
+ASK_LOCATION_MESSAGE = (
+    "Where would you like to eat? Tell me a city or neighborhood "
+    "(and a cuisine, if you have one in mind) and I'll search for restaurants there."
+)
 
 
 class SearchAgent:
@@ -67,9 +84,10 @@ class SearchAgent:
             Dict with 'response' (the agent's answer) and 'tool_outputs'
             (the raw text each tool call returned)
         """
+        entities = entities or {}
         agent = await self._get_agent()
         messages = list(messages)
-        hint = self._entity_hint(entities or {})
+        hint = self._entity_hint(entities)
         if hint and messages:
             last = messages[-1]
             messages[-1] = last.model_copy(update={"content": f"{last.text}\n\n({hint})"})
@@ -86,10 +104,70 @@ class SearchAgent:
             (m for m in reversed(new_messages) if isinstance(m, AIMessage) and m.text),
             None,
         )
-        return {
-            "response": final.text if final else "",
-            "tool_outputs": tool_outputs,
-        }
+        response = final.text if final else ""
+
+        if not tool_outputs:
+            # The model answered without searching, so its answer may be
+            # invented. Search directly with the router's entities instead.
+            response, tool_outputs = await self._search_without_model(messages, entities, response)
+
+        return {"response": response, "tool_outputs": tool_outputs}
+
+    async def _search_without_model(
+        self,
+        messages: List[BaseMessage],
+        entities: Dict[str, Any],
+        model_response: str,
+    ) -> tuple[str, List[Dict[str, str]]]:
+        """Run the search tool directly, then have the model summarize only its results."""
+        tools = await self.tool_factory.get_tools()
+        location = (entities.get("location") or "").strip()
+        tool, args = self._direct_search_call(tools, location, (entities.get("cuisine") or "").strip())
+
+        if tool is None:
+            # No place to search. A follow-up about earlier results can stand;
+            # a first question gets asked where to search.
+            if any(isinstance(m, AIMessage) for m in messages[:-1]) and model_response:
+                return model_response, []
+            return ASK_LOCATION_MESSAGE, []
+
+        output = await tool.ainvoke(args)
+        output_text = self._tool_output_text(output)
+        summary = await self.llm.ainvoke([
+            SystemMessage(content=SUMMARY_PROMPT.format(results=output_text)),
+            HumanMessage(content=messages[-1].text if messages else ""),
+        ])
+        return summary.text or output_text, [{"tool": tool.name, "output": output_text}]
+
+    @staticmethod
+    def _direct_search_call(
+        tools: Sequence[BaseTool], location: str, cuisine: str
+    ) -> tuple[Optional[BaseTool], Dict[str, Any]]:
+        """Pick a search tool and build its arguments from the place and cuisine."""
+        if not location:
+            return None, {}
+        for tool in tools:
+            props = tool.args or {}
+            if "location" in props and "query" not in props:
+                args = {"location": location}
+                if cuisine and "cuisine" in props:
+                    args["cuisine"] = cuisine
+                return tool, args
+        for tool in tools:
+            if "query" in (tool.args or {}):
+                return tool, {"query": f"{cuisine} restaurants in {location}".strip()}
+        return None, {}
+
+    @staticmethod
+    def _tool_output_text(output: Any) -> str:
+        """Flatten a tool result (a string or a list of content blocks) to text."""
+        if isinstance(output, str):
+            return output
+        if isinstance(output, list):
+            return "\n".join(
+                block.get("text", "") if isinstance(block, dict) else str(block) for block in output
+            )
+        return str(output)
 
     @staticmethod
     def _entity_hint(entities: Dict[str, Any]) -> str:

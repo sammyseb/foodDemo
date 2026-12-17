@@ -64,3 +64,9 @@ def search_turn_replies(intent_json: str = '{"intent": "search", "entities": {"c
         ),
         AIMessage(content="Try Test Trattoria at 1 Main St."),
     ]
+
+
+@tool
+def osm_restaurant_search(location: str, cuisine: str = "") -> str:
+    """Find restaurants near a place."""
+    return f"Found 1 results:\n\nName: Real Place\n   Address: 1 Real St, {location}\n   Cuisine: {cuisine}\n   Map: https://www.openstreetmap.org/node/1"

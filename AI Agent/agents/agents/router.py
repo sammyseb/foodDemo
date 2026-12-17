@@ -32,6 +32,20 @@ IMPORTANT: Always respond with valid JSON in this exact format:
 {"intent": "search", "entities": {"location": "San Francisco", "cuisine": "italian"}}"""
 
 
+# Words that mean the user wants restaurants found, even without "find".
+SEARCH_KEYWORDS = [
+    "find", "search", "look for", "recommend", "suggest", "best",
+    "restaurant", "resturant", "restaraunt", "food", "eat", "dinner", "lunch",
+    "breakfast", "brunch", "cafe", "café", "cuisine", "places to",
+]
+
+
+def mentions_restaurant_search(text: str) -> bool:
+    """True if the text asks about restaurants, food or eating out."""
+    lowered = text.lower()
+    return any(kw in lowered for kw in SEARCH_KEYWORDS)
+
+
 class RouterAgent:
     """
     Router agent that classifies user intent and extracts entities.
@@ -63,6 +77,14 @@ class RouterAgent:
         if parsed is None:
             # The model gave no usable JSON: classify the user's own words.
             return self._fallback_parse(input_text)
+        if parsed["intent"] == "chat" and mentions_restaurant_search(input_text):
+            # Only the search path can look restaurants up; the chat path
+            # would answer from the model's memory.
+            fallback = self._fallback_parse(input_text)
+            parsed = {
+                "intent": "search",
+                "entities": {**fallback["entities"], **parsed["entities"]},
+            }
         return parsed
 
     def _parse_response(self, response: str) -> Optional[Dict[str, Any]]:
@@ -95,7 +117,7 @@ class RouterAgent:
         # Detect intent from keywords
         intent = "chat"
         
-        search_keywords = ["find", "search", "look for", "recommend", "suggest", "best"]
+        search_keywords = SEARCH_KEYWORDS
         details_keywords = ["details", "info", "hours", "menu", "address", "phone"]
         reserve_keywords = ["book", "reserve", "reservation", "table", "seating"]
         
@@ -109,18 +131,19 @@ class RouterAgent:
         # Try to extract entities from the original response
         entities = {}
         
-        # Location patterns
-        location_patterns = [
-            r'in\s+([A-Za-z\s]+?)(?:\s|$|\.|,)',
-            r'near\s+([A-Za-z\s]+?)(?:\s|$|\.|,)',
-            r'around\s+([A-Za-z\s]+?)(?:\s|$|\.|,)',
-        ]
-        for pattern in location_patterns:
-            match = re.search(pattern, response, re.IGNORECASE)
-            if match:
-                entities["location"] = match.group(1).strip()
-                break
-        
+        # Location: the words after "in", "near" or "around", up to punctuation
+        # or a word that starts a new phrase ("in San Francisco for 2" -> "San Francisco").
+        location_match = re.search(
+            r"\b(?:in|near|around)\s+([A-Za-z][A-Za-z .'-]*?)"
+            r"(?=\s*(?:[?!,;]|\.$|$|\b(?:for|with|that|tonight|today|tomorrow|please)\b))",
+            response,
+            re.IGNORECASE,
+        )
+        if location_match:
+            location = location_match.group(1).strip(" .")
+            if location.lower() not in {"me", "here", "my area", "the area"}:
+                entities["location"] = location
+
         # Cuisine patterns
         cuisines = ["italian", "mexican", "japanese", "chinese", "indian", 
                     "thai", "french", "american", "korean", "vietnamese"]
@@ -128,5 +151,9 @@ class RouterAgent:
             if cuisine in response_lower:
                 entities["cuisine"] = cuisine
                 break
+
+        # Naming a cuisine and a place ("thai in Boston") is a search too.
+        if intent == "chat" and entities.get("cuisine") and entities.get("location"):
+            intent = "search"
         
         return {"intent": intent, "entities": entities}
