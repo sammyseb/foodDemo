@@ -12,28 +12,33 @@ api-gateway (FastAPI, :8000)      demo login (JWT), rate limiting
 agents (LangGraph + OpenAI, :8001)   intent routing, search agent, session memory
    │  MCP over streamable HTTP
    ▼
-MCP server (Go, :8080/mcp)        google_places_search tool → Google Places API
+MCP server (Go, :8080/mcp)        osm_restaurant_search → OpenStreetMap (free, always on)
+                                  google_places_search → Google Places (only with a Google key)
 ```
 
 | Folder | What it is |
 |---|---|
-| `MCP/` | Go MCP server exposing Google Places search |
+| `MCP/` | Go MCP server: restaurant search via OpenStreetMap (free) or Google Places |
 | `AI Agent/agents/` | LangGraph agent service |
 | `AI Agent/api-gateway/` | FastAPI gateway in front of the agent |
 | `AI Agent/web-client/` | React + Vite web app |
 
 ## Running it locally
 
-You need Go 1.21+, Python 3.11+, Node 20+, a Google Places API key and an
-OpenAI API key. Start each service in its own terminal.
+You need Go 1.21+, Python 3.11+, Node 20+ and an OpenAI API key (or a local
+model through Ollama; see below). A Google Places API key is optional: without
+one, restaurant search uses OpenStreetMap, which is free but has no ratings or
+prices. Start each service in its own terminal.
 
 **1. MCP server**
 
 ```bash
 cd MCP
-export GOOGLE_API_KEY=your-google-places-key
 go run . mcp --transport http --port 8080
 ```
+
+To add Google Places search, start it with `GOOGLE_API_KEY=your-key` in front
+of `go run`.
 
 **2. Agent**
 
@@ -44,6 +49,15 @@ pip install -e ".[dev]"
 cp .env.example .env   # then set OPENAI_API_KEY
 uvicorn app.main:app --port 8001
 ```
+
+To use a free local model instead of OpenAI, install [Ollama](https://ollama.com),
+run `ollama pull qwen2.5`, and start the agent with:
+
+```bash
+OPENAI_BASE_URL=http://localhost:11434/v1 OPENAI_API_KEY=ollama OPENAI_MODEL=qwen2.5 uvicorn app.main:app --port 8001
+```
+
+Local models are slower and less reliable at choosing and calling tools.
 
 **3. API gateway**
 
@@ -85,7 +99,7 @@ cd "AI Agent/web-client" && npx vitest run && npm run build
 ```
 
 None of the tests need API keys: the Python tests use a scripted model and a
-fake agent, and the Go tests use a stand-in Places API.
+fake agent, and the Go tests use stand-in Places and OpenStreetMap APIs.
 
 ## Notes
 
@@ -93,7 +107,11 @@ fake agent, and the Go tests use a stand-in Places API.
   with a real user store before exposing the gateway anywhere public.
 - Conversation history is kept in the agent's memory, per session, and is lost
   when the agent restarts.
-- `GOOGLE_PLACES_API_URL` points the MCP server at a different Places API base
-  URL (used by tests; leave it unset normally).
+- OpenStreetMap's Nominatim and Overpass services are free public services
+  with usage policies (Nominatim allows at most one request per second). For
+  anything beyond light use, set `OSM_USER_AGENT` to identify your app with
+  contact details, or run your own instances.
+- `GOOGLE_PLACES_API_URL`, `OSM_NOMINATIM_URL` and `OSM_OVERPASS_URL` point the
+  MCP server at other API URLs (used by tests; leave them unset normally).
 - The web client's **Search** page still shows built-in sample data; only the
   **Chat** page talks to the backend.

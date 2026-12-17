@@ -24,19 +24,14 @@ var mcpCmd = &cobra.Command{
 	Short: "Start the MCP server",
 	Long:  `Start the Model Context Protocol (MCP) server for Google Places Search`,
 	Run: func(cmd *cobra.Command, args []string) {
-		// Get API key from config or environment
-		apiKey, err := internal.GetAPIKey(configPath)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "Error:", err)
-			fmt.Fprintln(os.Stderr, "\nTo resolve:")
-			fmt.Fprintln(os.Stderr, "  1. Set GOOGLE_API_KEY environment variable:")
-			fmt.Fprintln(os.Stderr, "     export GOOGLE_API_KEY=your_api_key")
-			fmt.Fprintln(os.Stderr, "  2. Or create a config file at ~/.mcp-google-places/config.yaml with:")
-			fmt.Fprintln(os.Stderr, "     google_api_key: your_api_key")
-			os.Exit(1)
+		// The Google key is optional: without it the server offers only the
+		// free OpenStreetMap search.
+		if _, err := internal.GetAPIKey(configPath); err != nil {
+			fmt.Fprintln(os.Stderr, "No Google API key found, so only the free OpenStreetMap search is available.")
+			fmt.Fprintln(os.Stderr, "To add Google Places search, set GOOGLE_API_KEY or use --config with a file containing google_api_key.")
+		} else {
+			fmt.Fprintln(os.Stderr, "Google API key found: Google Places search is available alongside OpenStreetMap.")
 		}
-
-		_ = apiKey // API key is validated but server uses env var internally
 
 		fmt.Println("Starting MCP Google Places Server...")
 		fmt.Printf("Transport: %s\n", mcpTransport)

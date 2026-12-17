@@ -238,12 +238,28 @@ func min(a, b int) int {
 	return b
 }
 
-// MCPServer creates and configures the MCP server
+// MCPServer creates and configures the MCP server.
+//
+// The free OpenStreetMap search tool is always offered. The Google Places
+// tool is added only when a Google API key is configured, so the agent never
+// sees a tool that can't work.
 func MCPServer(configPath string) *server.MCPServer {
 	s := server.NewMCPServer(
 		"mcp-google-places",
 		"1.0.0",
 	)
+
+	AddOSMTool(s, NewOSMClient())
+
+	if _, err := GetAPIKey(configPath); err == nil {
+		addGooglePlacesTool(s, configPath)
+	}
+
+	return s
+}
+
+// addGooglePlacesTool registers the Google Places search tool.
+func addGooglePlacesTool(s *server.MCPServer, configPath string) {
 
 	// Define input schema as raw JSON
 	inputSchema := json.RawMessage(`{
@@ -357,6 +373,4 @@ Returns place details including name, address, rating, and location.`,
 			},
 		}, nil
 	})
-
-	return s
 }
