@@ -1,5 +1,7 @@
 """Turn model-provider errors into messages a person can act on."""
 
+import os
+
 import anthropic
 import openai
 
@@ -13,7 +15,9 @@ def _model_name() -> str:
         return f"Ollama at {settings.ollama_base_url}"
     if provider == "anthropic":
         return "Claude (Anthropic API)"
-    return "the OpenAI API"
+    # OPENAI_BASE_URL (read by the OpenAI SDK) may point at Ollama or another service.
+    base_url = os.environ.get("OPENAI_BASE_URL")
+    return f"the OpenAI-compatible API at {base_url}" if base_url else "the OpenAI API"
 
 
 def describe_error(error: BaseException) -> str:
@@ -21,7 +25,8 @@ def describe_error(error: BaseException) -> str:
     provider = get_settings().llm_provider.strip().lower()
 
     if isinstance(error, (openai.APIConnectionError, anthropic.APIConnectionError)):
-        hint = " Is Ollama running? Open the Ollama app or run `ollama serve`." if provider == "ollama" else ""
+        uses_ollama = provider == "ollama" or "11434" in os.environ.get("OPENAI_BASE_URL", "")
+        hint = " Is Ollama running? Open the Ollama app or run `ollama serve`." if uses_ollama else ""
         return f"Couldn't reach the AI model ({_model_name()}).{hint}"
 
     if isinstance(error, (openai.AuthenticationError, anthropic.AuthenticationError)):

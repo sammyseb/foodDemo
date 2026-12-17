@@ -20,7 +20,8 @@ def openai_error(cls, status):
     return cls("boom", response=httpx.Response(status, request=request), body=None)
 
 
-def test_unreachable_ollama_says_to_start_it(provider):
+def test_unreachable_ollama_says_to_start_it(provider, monkeypatch):
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     provider("ollama")
     error = openai.APIConnectionError(request=httpx.Request("POST", "http://localhost:11434/v1/chat/completions"))
     message = describe_error(error)
@@ -36,7 +37,8 @@ def test_unreachable_claude(provider):
     assert describe_error(error) == "Couldn't reach the AI model (Claude (Anthropic API))."
 
 
-def test_auth_credit_and_missing_model(provider):
+def test_auth_credit_and_missing_model(provider, monkeypatch):
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     provider("openai")
     assert "rejected the API key" in describe_error(openai_error(openai.AuthenticationError, 401))
     assert "no credit left" in describe_error(openai_error(openai.RateLimitError, 429))
@@ -47,3 +49,11 @@ def test_auth_credit_and_missing_model(provider):
 def test_other_errors_keep_their_text():
     assert describe_error(ValueError("something specific")) == "something specific"
     assert describe_error(RuntimeError()) == "RuntimeError"
+
+
+def test_openai_base_url_pointing_at_ollama(provider, monkeypatch):
+    provider("openai")
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://localhost:11434/v1")
+    message = describe_error(openai.APIConnectionError(request=httpx.Request("POST", "http://localhost:11434/v1")))
+    assert "the OpenAI-compatible API at http://localhost:11434/v1" in message
+    assert "ollama serve" in message
