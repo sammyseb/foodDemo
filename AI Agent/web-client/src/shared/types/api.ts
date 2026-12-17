@@ -30,6 +30,7 @@ export interface ChatResponse {
   session_id: string;
   intent?: string;
   entities?: Record<string, unknown>;
+  restaurants?: Restaurant[];
 }
 
 /** Events streamed by `POST /chat/stream`, in order: session_id, intent, actions, content (or error). */
@@ -37,32 +38,32 @@ export type StreamEvent =
   | { type: 'session_id'; session_id: string }
   | { type: 'intent'; data: { intent: string; entities: Record<string, unknown> } }
   | { type: 'actions'; data: { tool: string; output: string }[] }
+  | { type: 'restaurants'; data: Restaurant[] }
   | { type: 'content'; text: string }
   | { type: 'error'; error: string };
 
+/** A restaurant as the search tools return it (see MCP/internal/restaurant.go). */
 export interface Restaurant {
   id: string;
   name: string;
-  address: string;
+  address?: string;
+  lat?: number;
+  lon?: number;
+  cuisine?: string[];
+  /** One line per day or rule, e.g. "Monday: 11 AM-10 PM" or "Mo-Fr 11:00-22:00" */
+  opening_hours?: string[];
+  website?: string;
+  phone?: string;
+  /** The place on Google Maps or OpenStreetMap */
+  map_url?: string;
+  /** Google only */
   rating?: number;
   review_count?: number;
+  /** 1 ($) to 4 ($$$$); Google only */
   price_level?: number;
-  cuisine_type?: string[];
+  /** Google only */
   photo_url?: string;
-  phone_number?: string;
-  website?: string;
-  opening_hours?: OpeningHours[];
-  location?: {
-    lat: number;
-    lng: number;
-  };
-}
-
-export interface OpeningHours {
-  day: number;
-  open: string;
-  close: string;
-  closed?: boolean;
+  source: 'openstreetmap' | 'google';
 }
 
 export interface HealthResponse {

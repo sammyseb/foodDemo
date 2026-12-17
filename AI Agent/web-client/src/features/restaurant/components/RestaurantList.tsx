@@ -1,39 +1,22 @@
 import type { Restaurant } from '@/shared/types';
+import { cn } from '@/shared/utils';
 import { RestaurantCard } from './RestaurantCard';
 
 interface RestaurantListProps {
   restaurants: Restaurant[];
-  variant?: 'compact' | 'default' | 'detailed';
-  onSelect?: (restaurant: Restaurant) => void;
+  className?: string;
 }
 
-export function RestaurantList({ restaurants, variant = 'default', onSelect }: RestaurantListProps) {
+export function RestaurantList({ restaurants, className }: RestaurantListProps) {
   if (restaurants.length === 0) {
-    return (
-      <div className="text-center py-8 text-gray-500">
-        No restaurants found
-      </div>
-    );
+    return <div className="py-8 text-center text-gray-500">No restaurants found</div>;
   }
 
   return (
-    <div className={cn(
-      variant === 'detailed' 
-        ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'
-        : 'space-y-3'
-    )}>
+    <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3', className)}>
       {restaurants.map((restaurant) => (
-        <RestaurantCard
-          key={restaurant.id}
-          restaurant={restaurant}
-          variant={variant}
-          onSelect={() => onSelect?.(restaurant)}
-        />
+        <RestaurantCard key={restaurant.id} restaurant={restaurant} />
       ))}
     </div>
   );
-}
-
-function cn(...classes: (string | undefined)[]) {
-  return classes.filter(Boolean).join(' ');
 }

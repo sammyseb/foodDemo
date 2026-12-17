@@ -26,17 +26,20 @@ Rules:
 5. Search with the user's place and cuisine, e.g. location "Seattle" with
    cuisine "italian". Ask a follow-up question if the place is missing.
 
-Present each restaurant with the details you have: name, address, cuisine,
-opening hours, website or map link, and rating and price when available.
-Be friendly and concise."""
+The app shows every restaurant you found as a card with its address, hours,
+phone, website, map link, and rating and photo when available. So don't list
+those details again: write a short, friendly reply (two to four sentences)
+that says what you found and mentions a few standouts by name, using only the
+search results."""
 
 
 SUMMARY_PROMPT = """You are a friendly restaurant assistant. Below are the results of a
 restaurant search for the user's latest message. Answer using ONLY these
 results: do not add restaurants, ratings, prices or other details that are not
 in them. If the results are an error or empty, say the search found nothing and
-suggest how to change it. Keep it concise and include each place's map link if
-it has one.
+suggest how to change it. The app shows each restaurant as a card with its
+details, so keep it to two to four friendly sentences that mention a few
+standouts by name.
 
 Search results:
 {results}"""

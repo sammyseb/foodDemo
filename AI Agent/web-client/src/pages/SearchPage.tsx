@@ -13,9 +13,10 @@ const MOCK_RESTAURANTS: Restaurant[] = [
     rating: 4.5,
     review_count: 234,
     price_level: 2,
-    cuisine_type: ['Italian', 'Pasta', 'Pizza'],
-    phone_number: '+1 (415) 555-0123',
+    cuisine: ['Italian', 'Pasta', 'Pizza'],
+    phone: '+1 (415) 555-0123',
     website: 'https://example.com',
+    source: 'google',
     photo_url: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=400',
   },
   {
@@ -25,9 +26,10 @@ const MOCK_RESTAURANTS: Restaurant[] = [
     rating: 4.8,
     review_count: 567,
     price_level: 3,
-    cuisine_type: ['Japanese', 'Sushi', 'Asian'],
-    phone_number: '+1 (415) 555-0456',
+    cuisine: ['Japanese', 'Sushi', 'Asian'],
+    phone: '+1 (415) 555-0456',
     website: 'https://example.com',
+    source: 'google',
     photo_url: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=400',
   },
   {
@@ -37,8 +39,9 @@ const MOCK_RESTAURANTS: Restaurant[] = [
     rating: 4.3,
     review_count: 189,
     price_level: 2,
-    cuisine_type: ['Thai', 'Asian', 'Curry'],
-    phone_number: '+1 (415) 555-0789',
+    cuisine: ['Thai', 'Asian', 'Curry'],
+    phone: '+1 (415) 555-0789',
+    source: 'google',
     photo_url: 'https://images.unsplash.com/photo-1559314809-0d155014e29e?w=400',
   },
   {
@@ -48,8 +51,9 @@ const MOCK_RESTAURANTS: Restaurant[] = [
     rating: 4.2,
     review_count: 412,
     price_level: 1,
-    cuisine_type: ['American', 'Burgers', 'Fast Food'],
-    phone_number: '+1 (415) 555-0321',
+    cuisine: ['American', 'Burgers', 'Fast Food'],
+    phone: '+1 (415) 555-0321',
+    source: 'google',
     photo_url: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400',
   },
   {
@@ -59,8 +63,9 @@ const MOCK_RESTAURANTS: Restaurant[] = [
     rating: 4.6,
     review_count: 298,
     price_level: 1,
-    cuisine_type: ['Mexican', 'Tacos', 'Latin'],
-    phone_number: '+1 (415) 555-0654',
+    cuisine: ['Mexican', 'Tacos', 'Latin'],
+    phone: '+1 (415) 555-0654',
+    source: 'google',
     photo_url: 'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=400',
   },
 ];
@@ -78,8 +83,8 @@ export function SearchPage() {
     if (searchQuery.trim()) {
       const filtered = MOCK_RESTAURANTS.filter(r => 
         r.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.cuisine_type?.some(c => c.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        r.address.toLowerCase().includes(searchQuery.toLowerCase())
+        r.cuisine?.some((c) => c.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (r.address ?? '').toLowerCase().includes(searchQuery.toLowerCase())
       );
       setRestaurants(filtered);
     } else {
@@ -125,7 +130,7 @@ export function SearchPage() {
                   setHasSearched(true);
                   setRestaurants(
                     MOCK_RESTAURANTS.filter(r => 
-                      r.cuisine_type?.some(c => c.toLowerCase() === cuisine.toLowerCase())
+                      r.cuisine?.some((c) => c.toLowerCase() === cuisine.toLowerCase())
                     )
                   );
                 }}
@@ -147,7 +152,6 @@ export function SearchPage() {
                 <RestaurantCard
                   key={restaurant.id}
                   restaurant={restaurant}
-                  variant="default"
                 />
               ))}
             </div>
@@ -159,7 +163,6 @@ export function SearchPage() {
             </p>
             <RestaurantList 
               restaurants={restaurants} 
-              variant="detailed"
             />
           </div>
         )}

@@ -1,161 +1,220 @@
-import { Card } from '@/shared/components';
 import type { Restaurant } from '@/shared/types';
-import { Globe, MapPin, Phone, Star } from 'lucide-react';
+import { cn } from '@/shared/utils';
+import { Clock, ExternalLink, Globe, MapPin, Navigation, Phone, Star, UtensilsCrossed } from 'lucide-react';
+import { useState } from 'react';
+import { addressUrl, directionsUrl, mapTile, tileUrl, todaysHours, websiteUrl } from '../utils/links';
 
 interface RestaurantCardProps {
   restaurant: Restaurant;
-  variant?: 'compact' | 'default' | 'detailed';
-  onSelect?: () => void;
+  className?: string;
 }
 
-export function RestaurantCard({ restaurant, variant = 'default', onSelect }: RestaurantCardProps) {
-  const priceLevel = restaurant.price_level ? '$'.repeat(restaurant.price_level) : '';
+/** The place's photo, else a map around it with a pin, else a placeholder. */
+function RestaurantImage({ restaurant }: { restaurant: Restaurant }) {
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const { name, photo_url: photo, lat, lon } = restaurant;
 
-  if (variant === 'compact') {
+  if (photo && !photoFailed) {
     return (
-      <div 
-        className="flex gap-3 p-3 bg-white rounded-lg border border-gray-200 cursor-pointer hover:border-primary-300 transition-colors"
-        onClick={onSelect}
-      >
-        {restaurant.photo_url && (
-          <img 
-            src={restaurant.photo_url} 
-            alt={restaurant.name}
-            className="w-16 h-16 rounded-lg object-cover"
-          />
-        )}
-        <div className="flex-1 min-w-0">
-          <h4 className="font-medium text-gray-900 truncate">{restaurant.name}</h4>
-          <p className="text-sm text-gray-500 truncate">{restaurant.address}</p>
-          {restaurant.rating && (
-            <div className="flex items-center gap-1 mt-1">
-              <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />
-              <span className="text-sm text-gray-600">{restaurant.rating}</span>
-            </div>
+      <img
+        src={photo}
+        alt={name}
+        loading="lazy"
+        onError={() => setPhotoFailed(true)}
+        className="h-full w-full object-cover"
+      />
+    );
+  }
+
+  if (lat !== undefined && lon !== undefined) {
+    // A 3x3 block of 256 px tiles, shifted so the restaurant sits in the
+    // middle of the frame.
+    const tile = mapTile(lat, lon);
+    const pointX = 256 + (tile.leftPercent / 100) * 256;
+    const pointY = 256 + (tile.topPercent / 100) * 256;
+    return (
+      <div className="relative h-full w-full overflow-hidden bg-gray-100">
+        <div
+          className="absolute grid h-[768px] w-[768px] grid-cols-3"
+          style={{ left: `calc(50% - ${pointX}px)`, top: `calc(50% - ${pointY}px)` }}
+          aria-hidden
+        >
+          {[-1, 0, 1].flatMap((dy) =>
+            [-1, 0, 1].map((dx) => (
+              <img
+                key={`${dx},${dy}`}
+                src={tileUrl(tile.zoom, tile.tileX + dx, tile.tileY + dy)}
+                alt=""
+                loading="lazy"
+                className="h-[256px] w-[256px] max-w-none"
+              />
+            ))
           )}
         </div>
+        <MapPin
+          className="absolute left-1/2 top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-full fill-red-500 text-white drop-shadow"
+          aria-label={`Map around ${name}`}
+        />
+        <span className="absolute bottom-0 right-0 bg-white/80 px-1 text-[10px] text-gray-600">
+          © OpenStreetMap contributors
+        </span>
       </div>
     );
   }
 
-  if (variant === 'detailed') {
-    return (
-      <Card className="overflow-hidden" hover clickable onClick={onSelect}>
-        {restaurant.photo_url && (
-          <div className="aspect-video relative">
-            <img 
-              src={restaurant.photo_url} 
-              alt={restaurant.name}
-              className="w-full h-full object-cover"
-            />
-            {priceLevel && (
-              <span className="absolute top-2 right-2 bg-white/90 px-2 py-1 rounded text-sm font-medium">
-                {priceLevel}
-              </span>
-            )}
-          </div>
-        )}
-        <div className="p-4">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-semibold text-lg text-gray-900">{restaurant.name}</h3>
-            {restaurant.rating && (
-              <div className="flex items-center gap-1 bg-yellow-50 px-2 py-1 rounded">
-                <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
-                <span className="font-medium">{restaurant.rating}</span>
-                {restaurant.review_count && (
-                  <span className="text-gray-500 text-sm">({restaurant.review_count})</span>
-                )}
-              </div>
-            )}
-          </div>
-          
-          <div className="mt-3 space-y-2">
-            <div className="flex items-center gap-2 text-gray-600">
-              <MapPin className="w-4 h-4" />
-              <span className="text-sm">{restaurant.address}</span>
-            </div>
-            
-            {restaurant.phone_number && (
-              <div className="flex items-center gap-2 text-gray-600">
-                <Phone className="w-4 h-4" />
-                <span className="text-sm">{restaurant.phone_number}</span>
-              </div>
-            )}
-            
-            {restaurant.website && (
-              <div className="flex items-center gap-2 text-gray-600">
-                <Globe className="w-4 h-4" />
-                <a 
-                  href={restaurant.website} 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className="text-sm text-primary-600 hover:underline"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  Visit Website
-                </a>
-              </div>
-            )}
-          </div>
-
-          {restaurant.cuisine_type && restaurant.cuisine_type.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {restaurant.cuisine_type.map((cuisine) => (
-                <span 
-                  key={cuisine}
-                  className="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded-full"
-                >
-                  {cuisine}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      </Card>
-    );
-  }
-
-  // Default variant
   return (
-    <Card hover clickable onClick={onSelect}>
-      <div className="flex gap-4">
-        {restaurant.photo_url && (
-          <img 
-            src={restaurant.photo_url} 
-            alt={restaurant.name}
-            className="w-24 h-24 rounded-lg object-cover flex-shrink-0"
-          />
+    <div className="flex h-full w-full items-center justify-center bg-gray-100 text-gray-400">
+      <UtensilsCrossed className="h-8 w-8" aria-hidden />
+    </div>
+  );
+}
+
+function Rating({ restaurant }: { restaurant: Restaurant }) {
+  const { rating, review_count: reviews, price_level: price } = restaurant;
+  if (!rating && !price) return null;
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      {rating ? (
+        <span className="flex items-center gap-1" aria-label={`Rated ${rating} out of 5`}>
+          <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" aria-hidden />
+          <span className="font-medium text-gray-900">{rating.toFixed(1)}</span>
+          {reviews ? <span className="text-gray-500">({reviews.toLocaleString()})</span> : null}
+        </span>
+      ) : null}
+      {price ? (
+        <span className="text-green-700" aria-label={`Price level ${price} of 4`}>
+          {'$'.repeat(price)}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export function RestaurantCard({ restaurant, className }: RestaurantCardProps) {
+  const [showHours, setShowHours] = useState(false);
+  const hours = restaurant.opening_hours ?? [];
+  const today = todaysHours(hours);
+  const address = addressUrl(restaurant);
+  const directions = directionsUrl(restaurant);
+  const website = websiteUrl(restaurant.website);
+
+  return (
+    <article
+      className={cn(
+        'flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-shadow hover:shadow-md',
+        className
+      )}
+    >
+      <div className="h-36 w-full">
+        <RestaurantImage restaurant={restaurant} />
+      </div>
+
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="font-semibold leading-snug text-gray-900">
+            {restaurant.map_url ? (
+              <a href={restaurant.map_url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                {restaurant.name}
+              </a>
+            ) : (
+              restaurant.name
+            )}
+          </h3>
+        </div>
+
+        <Rating restaurant={restaurant} />
+
+        {restaurant.cuisine && restaurant.cuisine.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {restaurant.cuisine.slice(0, 4).map((c) => (
+              <span key={c} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs capitalize text-gray-600">
+                {c}
+              </span>
+            ))}
+          </div>
         )}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <h4 className="font-medium text-gray-900">{restaurant.name}</h4>
-            {restaurant.rating && (
-              <div className="flex items-center gap-1 flex-shrink-0">
-                <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
-                <span className="text-sm">{restaurant.rating}</span>
-              </div>
+
+        {restaurant.address && (
+          <p className="flex items-start gap-2 text-sm text-gray-600">
+            <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden />
+            {address ? (
+              <a href={address} target="_blank" rel="noopener noreferrer" className="hover:text-primary-700 hover:underline">
+                {restaurant.address}
+              </a>
+            ) : (
+              restaurant.address
+            )}
+          </p>
+        )}
+
+        {hours.length > 0 && (
+          <div className="text-sm text-gray-600">
+            <button
+              type="button"
+              onClick={() => setShowHours((v) => !v)}
+              className="flex items-start gap-2 text-left hover:text-gray-900"
+              aria-expanded={showHours}
+            >
+              <Clock className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden />
+              <span>{showHours ? 'Hide hours' : today ?? hours[0]}</span>
+            </button>
+            {showHours && (
+              <ul className="ml-6 mt-1 space-y-0.5 text-xs text-gray-500">
+                {hours.map((h) => (
+                  <li key={h}>{h}</li>
+                ))}
+              </ul>
             )}
           </div>
-          <p className="text-sm text-gray-500 mt-1 line-clamp-2">{restaurant.address}</p>
-          {restaurant.cuisine_type && restaurant.cuisine_type.length > 0 && (
-            <div className="flex flex-wrap gap-1 mt-2">
-              {restaurant.cuisine_type.slice(0, 3).map((cuisine) => (
-                <span 
-                  key={cuisine}
-                  className="px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded"
-                >
-                  {cuisine}
-                </span>
-              ))}
-              {priceLevel && (
-                <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">
-                  {priceLevel}
-                </span>
-              )}
-            </div>
+        )}
+
+        {restaurant.phone && (
+          <a
+            href={`tel:${restaurant.phone.replace(/[^\d+]/g, '')}`}
+            className="flex items-center gap-2 text-sm text-gray-600 hover:text-primary-700"
+          >
+            <Phone className="h-4 w-4 flex-shrink-0" aria-hidden />
+            {restaurant.phone}
+          </a>
+        )}
+
+        <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
+          {directions && (
+            <a
+              href={directions}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-700"
+            >
+              <Navigation className="h-3.5 w-3.5" aria-hidden />
+              Directions
+            </a>
+          )}
+          {website && (
+            <a
+              href={website}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <Globe className="h-3.5 w-3.5" aria-hidden />
+              Website
+            </a>
+          )}
+          {restaurant.map_url && (
+            <a
+              href={restaurant.map_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={restaurant.source === 'google' ? 'Open in Google Maps' : 'Open in OpenStreetMap'}
+              aria-label={restaurant.source === 'google' ? 'Open in Google Maps' : 'Open in OpenStreetMap'}
+              className="flex items-center rounded-lg border border-gray-300 px-2 py-1.5 text-gray-700 hover:bg-gray-50"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            </a>
           )}
         </div>
       </div>
-    </Card>
+    </article>
   );
 }

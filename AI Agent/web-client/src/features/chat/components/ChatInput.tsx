@@ -33,6 +33,8 @@ export function ChatInput() {
         (event) => {
           if (event.type === 'session_id') {
             setSessionId(event.session_id);
+          } else if (event.type === 'restaurants') {
+            updateLastMessage({ restaurants: event.data });
           } else if (event.type === 'content') {
             reply += event.text;
             updateLastMessage({ content: reply });
