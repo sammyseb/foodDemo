@@ -2,14 +2,10 @@
 
 import json
 import re
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from langchain.prompts import ChatPromptTemplate
-from langchain.agents import AgentExecutor, create_tool_calling_agent
-from langchain_openai import ChatOpenAI
-
-from .base import BaseAgent
-
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import HumanMessage, SystemMessage
 
 # Router system prompt
 ROUTER_PROMPT = """You are a restaurant assistant router. 
@@ -33,77 +29,47 @@ Extract any entities from the message:
 - party_size: Number of guests (e.g., "for 4", "2 people")
 
 IMPORTANT: Always respond with valid JSON in this exact format:
-{{"intent": "search", "entities": {{"location": "San Francisco", "cuisine": "italian"}}}}"""
+{"intent": "search", "entities": {"location": "San Francisco", "cuisine": "italian"}}"""
 
 
-class RouterAgent(BaseAgent):
+class RouterAgent:
     """
     Router agent that classifies user intent and extracts entities.
-    
+
     This agent analyzes the user's message to determine what they want
     (search, details, reserve, etc.) and extracts relevant information
     like location, cuisine, date, etc.
     """
-    
-    def __init__(self, llm: ChatOpenAI):
-        super().__init__(
-            llm=llm,
-            tools=[],  # Router uses LLM reasoning only, no tools
-            system_prompt=ROUTER_PROMPT,
-            max_iterations=3
-        )
-    
-    async def ainvoke(
-        self, 
-        input_text: str, 
-        context: Dict[str, Any]
-    ) -> Dict[str, Any]:
+
+    def __init__(self, llm: BaseChatModel):
+        self.llm = llm
+        self.system_prompt = ROUTER_PROMPT
+
+    async def ainvoke(self, input_text: str) -> Dict[str, Any]:
         """
         Classify intent and extract entities from user input.
-        
+
         Args:
             input_text: The user's message
-            context: Additional context (unused for router)
-            
+
         Returns:
             Dict with 'intent' and 'entities' keys
         """
-        # Create prompt
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", self.system_prompt),
-            ("human", "{input}")
+        response = await self.llm.ainvoke([
+            SystemMessage(content=self.system_prompt),
+            HumanMessage(content=input_text),
         ])
-        
-        # Create agent without tools
-        agent = create_tool_calling_agent(self.llm, [], prompt)
-        executor = AgentExecutor(
-            agent=agent,
-            tools=[],
-            verbose=False,
-            handle_parsing_errors=True
-        )
-        
-        # Execute
-        result = await executor.ainvoke({"input": input_text})
-        
-        # Parse response
-        return self._parse_response(result.get("output", ""))
-    
-    async def astream(
-        self, 
-        input_text: str, 
-        context: Dict[str, Any]
-    ):
-        """Stream router results."""
-        result = await self.ainvoke(input_text, context)
-        yield {"type": "intent", "data": result}
-    
-    def _parse_response(self, response: str) -> Dict[str, Any]:
+        parsed = self._parse_response(response.text)
+        if parsed is None:
+            # The model gave no usable JSON: classify the user's own words.
+            return self._fallback_parse(input_text)
+        return parsed
+
+    def _parse_response(self, response: str) -> Optional[Dict[str, Any]]:
         """
-        Parse intent and entities from LLM response.
-        
-        Tries to extract JSON from the response. Falls back to
-        keyword-based classification if JSON parsing fails.
+        Parse intent and entities from the LLM's JSON response.
+
+        Returns None when the response holds no valid JSON object.
         """
         # Try to find JSON in response
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
@@ -111,19 +77,20 @@ class RouterAgent(BaseAgent):
         if json_match:
             try:
                 parsed = json.loads(json_match.group())
-                return {
-                    "intent": parsed.get("intent", "chat"),
-                    "entities": parsed.get("entities", {})
-                }
+                if isinstance(parsed, dict):
+                    return {
+                        "intent": parsed.get("intent") or "chat",
+                        "entities": parsed.get("entities") or {},
+                    }
             except json.JSONDecodeError:
                 pass
         
-        # Fallback: keyword-based classification
-        return self._fallback_parse(response)
+        return None
     
-    def _fallback_parse(self, response: str) -> Dict[str, Any]:
-        """Fallback keyword-based intent classification."""
-        response_lower = response.lower()
+    def _fallback_parse(self, text: str) -> Dict[str, Any]:
+        """Fallback keyword-based intent classification of the user's text."""
+        response = text
+        response_lower = text.lower()
         
         # Detect intent from keywords
         intent = "chat"

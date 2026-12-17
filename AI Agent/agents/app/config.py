@@ -2,7 +2,6 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional
 
 import yaml
 from pydantic import BaseModel
@@ -26,8 +25,8 @@ class Settings(BaseSettings):
     openai_temperature: float = 0.7
     openai_max_tokens: int = 2000
     
-    # MCP Server
-    mcp_server_url: str = "http://localhost:8002"
+    # MCP Server: the full URL of its streamable-HTTP endpoint
+    mcp_server_url: str = "http://localhost:8080/mcp"
     mcp_api_key: str = ""
     
     # Logging

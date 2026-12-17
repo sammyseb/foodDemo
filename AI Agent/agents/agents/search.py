@@ -1,149 +1,98 @@
 """Search agent for restaurant search."""
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Sequence
 
-from langchain.prompts import ChatPromptTemplate
-from langchain.agents import AgentExecutor, create_tool_calling_agent
-from langchain_openai import ChatOpenAI
+from langchain.agents import create_agent
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 
-from .base import BaseAgent
-
+from tools.factory import ToolFactory
 
 # Search agent system prompt
 SEARCH_PROMPT = """You are a restaurant search specialist.
 
 Your job is to help users find restaurants using the available tools.
 
-Available tools:
-- search_restaurants: Search for restaurants by query, location, cuisine, price
-- get_restaurant_details: Get detailed information about a specific restaurant
-
 Guidelines:
-1. Always use search_restaurants first to find options
-2. Present results clearly with name, rating, price range, location
-3. Ask follow-up questions if user preferences are unclear
-4. Use get_restaurant_details when user wants more info about a specific place
-
-When presenting results:
-- Restaurant Name
-- Rating (stars)
-- Price Range ($-$$$$)
-- Location/Address
-- Cuisine Type
+1. Always search with a tool before recommending places; never invent restaurants.
+2. Put the cuisine, place and other preferences in the search query
+   (e.g. "cheap ramen in Seattle").
+3. Present results clearly with name, rating, price level and address.
+4. If the search fails or finds nothing, say so and suggest how to refine it.
+5. Ask a follow-up question if the user's preferences are unclear.
 
 Be friendly and helpful!"""
 
 
-class SearchAgent(BaseAgent):
+class SearchAgent:
     """
     Search agent that helps users find restaurants.
-    
-    This agent uses tools to search for restaurants and present
-    results to the user in a helpful format.
+
+    A tool-calling agent (LangChain `create_agent`) that uses the MCP search
+    tools. The agent graph is built on first use, once the tools have been
+    loaded from the MCP server.
     """
-    
-    def __init__(self, llm: ChatOpenAI, tools: List[Any]):
-        super().__init__(
-            llm=llm,
-            tools=tools,
-            system_prompt=SEARCH_PROMPT,
-            max_iterations=10
-        )
-    
+
+    def __init__(self, llm: BaseChatModel, tool_factory: ToolFactory):
+        self.llm = llm
+        self.tool_factory = tool_factory
+        self.system_prompt = SEARCH_PROMPT
+        self._agent = None
+
+    async def _get_agent(self):
+        if self._agent is None:
+            tools = await self.tool_factory.get_tools()
+            self._agent = create_agent(self.llm, tools, system_prompt=self.system_prompt)
+        return self._agent
+
     async def ainvoke(
-        self, 
-        input_text: str, 
-        context: Dict[str, Any]
+        self,
+        messages: Sequence[BaseMessage],
+        entities: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """
-        Search for restaurants based on user input.
-        
+        Search for restaurants for the latest user message.
+
         Args:
-            input_text: The user's search request
-            context: Additional context including entities from router
-            
+            messages: The conversation so far, ending with the user's message
+            entities: Entities the router extracted (location, cuisine, ...)
+
         Returns:
-            Dict with 'response' and 'tool_outputs'
+            Dict with 'response' (the agent's answer) and 'tool_outputs'
+            (the raw text each tool call returned)
         """
-        # Enhance input with context from router
-        enhanced_input = self._enhance_input(input_text, context)
-        
-        # Create prompt
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", self.system_prompt),
-            ("human", "{input}")
-        ])
-        
-        # Create agent with tools
-        agent = create_tool_calling_agent(self.llm, self.tools, prompt)
-        executor = AgentExecutor(
-            agent=agent,
-            tools=self.tools,
-            verbose=True,
-            max_iterations=self.max_iterations,
-            handle_parsing_errors="I couldn't find restaurants matching your criteria. Please try a different search."
+        agent = await self._get_agent()
+        messages = list(messages)
+        hint = self._entity_hint(entities or {})
+        if hint and messages:
+            last = messages[-1]
+            messages[-1] = last.model_copy(update={"content": f"{last.text}\n\n({hint})"})
+
+        result = await agent.ainvoke({"messages": messages})
+        new_messages: List[BaseMessage] = result["messages"][len(messages):]
+
+        tool_outputs = [
+            {"tool": m.name, "output": m.text}
+            for m in new_messages
+            if isinstance(m, ToolMessage)
+        ]
+        final = next(
+            (m for m in reversed(new_messages) if isinstance(m, AIMessage) and m.text),
+            None,
         )
-        
-        # Execute
-        result = await executor.ainvoke({"input": enhanced_input})
-        
-        # Extract tool outputs and response
-        tool_outputs = []
-        if "tool_outputs" in result:
-            for output in result["tool_outputs"]:
-                if isinstance(output, dict):
-                    tool_outputs.append(output)
-        
         return {
-            "response": result.get("output", ""),
-            "tool_outputs": tool_outputs
+            "response": final.text if final else "",
+            "tool_outputs": tool_outputs,
         }
-    
-    async def astream(
-        self, 
-        input_text: str, 
-        context: Dict[str, Any]
-    ):
-        """Stream search results."""
-        # First yield the intent info if available
-        if "entities" in context:
-            yield {"type": "entities", "data": context["entities"]}
-        
-        # Stream the result
-        result = await self.ainvoke(input_text, context)
-        
-        # Yield content
-        yield {"type": "content", "text": result["response"]}
-        
-        # Yield tool outputs if any
-        if result.get("tool_outputs"):
-            yield {"type": "actions", "data": result["tool_outputs"]}
-    
-    def _enhance_input(self, input_text: str, context: Dict[str, Any]) -> str:
-        """
-        Enhance the search input with context from the router.
-        
-        Adds location, cuisine, and other preferences from the
-        router's entity extraction to the search query.
-        """
-        entities = context.get("entities", {})
-        
-        if not entities:
-            return input_text
-        
-        # Build enhanced query
-        parts = [input_text]
-        
-        if "location" in entities:
-            parts.append(f"in {entities['location']}")
-        
-        if "cuisine" in entities:
-            parts.append(f"for {entities['cuisine']}")
-        
-        if "price_range" in entities:
-            parts.append(f"at price range {entities['price_range']}")
-        
-        if "rating_min" in entities:
-            parts.append(f"with rating {entities['rating_min']}+")
-        
-        return " ".join(parts)
+
+    @staticmethod
+    def _entity_hint(entities: Dict[str, Any]) -> str:
+        """Describe the router's extracted entities as a hint for the agent."""
+        labels = {
+            "location": "location",
+            "cuisine": "cuisine",
+            "price_range": "price range",
+            "rating": "minimum rating",
+        }
+        parts = [f"{label}: {entities[key]}" for key, label in labels.items() if entities.get(key)]
+        return "Detected preferences - " + ", ".join(parts) if parts else ""

@@ -62,8 +62,8 @@ An AI-powered restaurant assistant built with LangGraph for orchestrating multi-
 │                                                                  │
 │  ┌────────────────────────────────────────────────────────────┐ │
 │  │                    MCP Tools                                │ │
-│  │  • search_restaurants   • get_restaurant_details         │ │
-│  │  • get_restaurant_reviews                                 │ │
+│  │  Loaded from the MCP server at startup of the first search │ │
+│  │  • google_places_search                                   │ │
 │  └────────────────────────────────────────────────────────────┘ │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -102,6 +102,11 @@ uvicorn app.main:app --reload --port 8001
 ```
 
 ### 4. Test
+
+```bash
+# Unit tests (no OpenAI key or MCP server needed)
+pytest
+```
 
 ```bash
 # Test the health endpoint
@@ -178,7 +183,7 @@ Create a `.env` file in the `agents` directory:
 OPENAI_API_KEY=sk-your-api-key-here
 
 # MCP Server (Optional - for real restaurant data)
-MCP_SERVER_URL=http://localhost:8002
+MCP_SERVER_URL=http://localhost:8080/mcp
 MCP_API_KEY=
 
 # Server
@@ -381,8 +386,7 @@ agents/
 │   └── builder.py         # Graph builder
 ├── tools/
 │   ├── __init__.py
-│   ├── mcp_wrapper.py     # MCP tool wrapper
-│   └── factory.py         # Tool factory
+│   └── factory.py         # Loads tools from the MCP server
 ├── models/
 │   ├── __init__.py
 │   ├── state.py           # Agent state
@@ -448,8 +452,9 @@ uv sync --force-reinstall
 
 If MCP server is not running:
 ```bash
-# The agent will use mock data by default
-# Or start your MCP server on port 8002
+# Searches answer with an apology until the MCP server is reachable.
+# Start it (from the MCP/ folder) and check MCP_SERVER_URL:
+go run . mcp --transport http --port 8080
 ```
 
 ---

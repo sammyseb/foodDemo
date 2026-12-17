@@ -1,49 +1,31 @@
 """State definitions for LangGraph."""
 
-from typing import TypedDict, Annotated, Optional, List, Any, Dict
+from typing import Annotated, Any, Dict, List, Optional, TypedDict
 
 from langgraph.graph.message import add_messages
 
 
-class AgentState(TypedDict):
+class AgentState(TypedDict, total=False):
     """
     State managed by the LangGraph workflow.
-    
-    This state is passed through the graph and accumulates
-    information as the agent processes the user's request.
+
+    `messages` accumulates across turns of a session (the graph is compiled
+    with a checkpointer keyed by session ID). The other fields describe the
+    current turn and are reset on each new message.
     """
-    
-    # Messages (with automatic message addition via add_messages reducer)
+
+    # Conversation history (add_messages appends instead of replacing)
     messages: Annotated[List[Any], add_messages]
-    
-    # Session information
-    session_id: str
-    user_id: str
-    
-    # Intent classification
+
+    # Intent classification for the current turn
     intent: Optional[str]
-    entities: Optional[dict]
-    
-    # Current agent being used
-    current_agent: str
-    
-    # Tool execution results
+    entities: Dict[str, Any]
+
+    # Raw tool results from the search agent for the current turn
     tool_outputs: List[dict]
-    
-    # Final response to user
+
+    # Final response to the user for the current turn
     final_response: str
-    
-    # Error handling
+
+    # Error message, if the turn failed
     error: Optional[str]
-    retry_count: int
-
-
-class SessionState(TypedDict):
-    """Session state for maintaining conversation history."""
-    
-    session_id: str
-    user_id: str
-    created_at: float
-    updated_at: float
-    message_count: int
-    context: Dict[str, Any]
