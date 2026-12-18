@@ -21,7 +21,9 @@ INTENTS:
   itself rather than where to eat it (e.g. "what is ramen?", recipes, nutrition)
 
 Extract any entities from the message:
-- location: City, neighborhood, address (e.g., "in San Francisco", "near downtown")
+- location: The most specific place the user gave, keeping the neighborhood
+  or landmark together with its city (e.g., "Mission District, San Francisco",
+  "Capitol Hill, Seattle", "Pike Place Market"). Never shorten it to just the city.
 - cuisine: Type of food (e.g., "italian", "japanese", "mexican")
 - price_range: Budget ($, $$, $$$, $$$$ or "cheap", "moderate", "expensive")
 - rating: Minimum rating (e.g., "4 stars", "rating above 4")
@@ -133,9 +135,11 @@ class RouterAgent:
         entities = {}
         
         # Location: the words after "in", "near" or "around", up to punctuation
-        # or a word that starts a new phrase ("in San Francisco for 2" -> "San Francisco").
+        # or a word that starts a new phrase ("in San Francisco for 2" -> "San Francisco"),
+        # keeping a following ", City" ("in Capitol Hill, Seattle").
         location_match = re.search(
-            r"\b(?:in|near|around)\s+([A-Za-z][A-Za-z .'-]*?)"
+            # A place, optionally followed by ", City" ("Mission District, San Francisco").
+            r"\b(?:in|near|around)\s+([A-Za-z][A-Za-z .'-]*?(?:,\s*(?-i:[A-Z])[A-Za-z .'-]*?)?)"
             r"(?=\s*(?:[?!,;]|\.$|$|\b(?:for|with|that|tonight|today|tomorrow|please)\b))",
             response,
             re.IGNORECASE,
