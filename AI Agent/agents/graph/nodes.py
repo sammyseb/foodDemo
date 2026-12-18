@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from agents.router import RouterAgent
 from agents.search import SearchAgent
 from app.constants import INTENT_MAPPING
+from app.errors import describe_error
 
 logger = logging.getLogger(__name__)
 
@@ -59,18 +60,21 @@ def make_execute_search(search: SearchAgent) -> Callable:
             result = await search.ainvoke(state["messages"], state.get("entities"))
         except Exception as e:
             logger.exception("Search agent failed")
+            reason = describe_error(e)
+            message = f"{SEARCH_FAILED_MESSAGE}\n\n{reason}"
             return {
-                "error": str(e),
+                "error": reason,
                 "tool_outputs": [],
                 "restaurants": [],
-                "final_response": SEARCH_FAILED_MESSAGE,
-                "messages": [AIMessage(content=SEARCH_FAILED_MESSAGE)],
+                "final_response": message,
+                "messages": [AIMessage(content=message)],
             }
 
         response = result["response"] or "I couldn't find any restaurants for that."
         return {
             "tool_outputs": result["tool_outputs"],
             "restaurants": result.get("restaurants", []),
+            "search_trace": result.get("trace", {}),
             "final_response": response,
             "messages": [AIMessage(content=response)],
         }

@@ -11,7 +11,7 @@ from aiohttp import web
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import clients.agent_client as agent_client_module  # noqa: E402
-from app.config import settings  # noqa: E402
+from db import Database, set_database  # noqa: E402
 from app.main import app  # noqa: E402
 from dependencies.rate_limit import limiter  # noqa: E402
 
@@ -78,6 +78,16 @@ async def fake_agent(monkeypatch):
     await runner.cleanup()
 
 
+@pytest.fixture(autouse=True)
+def database():
+    """A fresh in-memory database for every test."""
+    db = Database(":memory:")
+    set_database(db)
+    yield db
+    set_database(None)
+    db.close()
+
+
 @pytest.fixture
 async def client():
     import httpx
@@ -88,10 +98,12 @@ async def client():
         yield c
 
 
+async def register(client, email="ann@example.com", password="correct horse", name="Ann"):
+    response = await client.post("/api/v1/auth/register", json={"email": email, "password": password, "name": name})
+    assert response.status_code == 201, response.text
+    return response.json()["access_token"]
+
+
 @pytest.fixture
 async def token(client):
-    response = await client.post(
-        "/api/v1/auth/login", json={"email": "Ann@Example.com", "password": settings.demo_password}
-    )
-    assert response.status_code == 200, response.text
-    return response.json()["access_token"]
+    return await register(client)

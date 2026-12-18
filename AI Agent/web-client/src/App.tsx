@@ -1,4 +1,5 @@
 import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useConversationSync } from '@/features/chat/sync';
 import { ChatPage, ExplorePage, HomePage, InboxPage, LoginPage } from '@/pages';
 import { ToastProvider } from '@/shared/components';
 import { cn } from '@/shared/utils';
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
 function Layout() {
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
+  useConversationSync(user?.id);
 
   return (
     <div className="min-h-screen bg-gray-50">

@@ -1,4 +1,5 @@
 import type { User } from '@/shared/types';
+import { useChatStore } from '@/features/chat/stores/chatStore';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -33,6 +34,9 @@ export const useAuthStore = create<AuthState>()(
       },
       
       logout: () => {
+        // Saved chats are on the server; don't leave a copy in a shared browser.
+        const userId = useAuthStore.getState().user?.id;
+        if (userId) useChatStore.getState().clearConversations(userId);
         localStorage.removeItem('auth_token');
         set({ user: null, token: null, isAuthenticated: false });
       },

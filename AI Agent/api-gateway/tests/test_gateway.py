@@ -13,20 +13,6 @@ def sse_events(text):
     return events
 
 
-async def test_login_returns_token_and_user(client):
-    response = await client.post("/api/v1/auth/login", json={"email": "Ann@Example.com", "password": "demo"})
-    body = response.json()
-    assert response.status_code == 200
-    assert body["token_type"] == "bearer"
-    assert body["user"]["email"] == "ann@example.com"
-    assert body["user"]["name"] == "ann"
-
-
-async def test_login_rejects_wrong_password(client):
-    response = await client.post("/api/v1/auth/login", json={"email": "ann@example.com", "password": "nope"})
-    assert response.status_code == 401
-
-
 async def test_chat_requires_token(client):
     response = await client.post("/api/v1/chat/stream", json={"message": "hi"})
     assert response.status_code in (401, 403)

@@ -21,9 +21,11 @@ export function ChatContainer({ conversationId, className }: ChatContainerProps)
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messages = conversation?.messages ?? [];
 
+  // Scroll down for new messages, and as a reply's text and cards arrive.
+  const last = messages[messages.length - 1];
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, waiting]);
+  }, [messages.length, waiting, last?.content, last?.restaurants?.length]);
 
   return (
     <div className={cn('flex h-full flex-col bg-gray-50', className)}>

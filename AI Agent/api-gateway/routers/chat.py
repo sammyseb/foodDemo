@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 
 from clients.agent_client import AgentError, AgentTimeoutError
-from dependencies.auth import CurrentUser, get_current_user
+from dependencies.auth import CurrentUser
+from dependencies.quota import use_daily_message
 from dependencies.rate_limit import limiter
 from models.request import ChatRequest
 from models.response import ChatResponse
@@ -38,7 +39,7 @@ def _scoped_session_id(user: CurrentUser, session_id: str) -> str:
 async def chat(
     request: Request,
     chat_request: ChatRequest,
-    current_user: CurrentUser = Depends(get_current_user)  # noqa: B008
+    current_user: CurrentUser = Depends(use_daily_message)  # noqa: B008
 ):
     """Non-streaming chat endpoint."""
     service = ChatService()
@@ -73,7 +74,7 @@ async def chat(
 async def chat_stream(
     request: Request,
     chat_request: ChatRequest,
-    current_user: CurrentUser = Depends(get_current_user)  # noqa: B008
+    current_user: CurrentUser = Depends(use_daily_message)  # noqa: B008
 ):
     """
     Streaming chat endpoint (Server-Sent Events).

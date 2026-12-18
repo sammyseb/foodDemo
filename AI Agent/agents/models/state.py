@@ -27,6 +27,10 @@ class AgentState(TypedDict, total=False):
     # Restaurants the search found this turn (structured, for cards)
     restaurants: List[dict]
 
+    # How the search went this turn: who searched ("model", "safeguard" or
+    # None) and the tool calls the model made. Used by the evals.
+    search_trace: Dict[str, Any]
+
     # Final response to the user for the current turn
     final_response: str
 

@@ -5,6 +5,9 @@ export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';
 export const API_ENDPOINTS = {
   AUTH_LOGIN: '/auth/login',
   AUTH_LOGOUT: '/auth/logout',
+  AUTH_REGISTER: '/auth/register',
+  AUTH_ME: '/auth/me',
+  CONVERSATIONS: '/conversations',
   CHAT: '/chat',
   CHAT_STREAM: '/chat/stream',
   SEARCH: '/search',

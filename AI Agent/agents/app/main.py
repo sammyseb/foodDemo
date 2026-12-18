@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from agents.factory import AgentFactory
 from agents.search import search_restaurants
 from app.config import get_settings
+from app.errors import describe_error
 from graph.builder import create_agent_graph, create_turn_input, session_config
 
 # Configure logging
@@ -154,7 +155,7 @@ async def chat(request: ChatRequest):
         )
     except Exception as e:
         logger.exception("Error in chat")
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        raise HTTPException(status_code=500, detail=describe_error(e)) from e
 
     return ChatResponse(
         message=result.get("final_response", ""),
@@ -211,7 +212,7 @@ async def chat_stream(request: ChatRequest):
                         yield _sse({"type": "content", "text": update["final_response"]})
         except Exception as e:
             logger.exception("Error in chat stream")
-            yield _sse({"type": "error", "error": str(e)})
+            yield _sse({"type": "error", "error": describe_error(e)})
 
         yield "data: [DONE]\n\n"
 

@@ -9,6 +9,7 @@ from jose import JWTError, jwt
 from pydantic import BaseModel
 
 from app.config import settings
+from db import Database, get_database
 
 
 security = HTTPBearer()
@@ -29,12 +30,13 @@ def create_access_token(user: CurrentUser) -> str:
 
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security)
+    credentials: HTTPAuthorizationCredentials = Depends(security),  # noqa: B008
+    db: Database = Depends(get_database),  # noqa: B008
 ) -> CurrentUser:
     """
-    Validate JWT token and return current user.
-    
-    Raises HTTPException if token is invalid.
+    Validate the JWT and return the account it belongs to.
+
+    Raises 401 if the token is invalid or expired, or the account no longer exists.
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -50,19 +52,15 @@ async def get_current_user(
         )
         
         user_id: str = payload.get("sub")
-        email: str = payload.get("email")
-        
-        if user_id is None or email is None:
+        if user_id is None:
             raise credentials_exception
-            
-        return CurrentUser(
-            id=user_id,
-            email=email,
-            name=payload.get("name", "")
-        )
-        
     except JWTError:
         raise credentials_exception from None
+
+    user = db.get_user(user_id)
+    if user is None:
+        raise credentials_exception
+    return CurrentUser(id=user["id"], email=user["email"], name=user["name"])
 
 
 async def get_optional_user(
@@ -75,6 +73,6 @@ async def get_optional_user(
         return None
     
     try:
-        return await get_current_user(credentials)
+        return await get_current_user(credentials, get_database())
     except HTTPException:
         return None

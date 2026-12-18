@@ -1,0 +1,120 @@
+{"id": "cuisine_city-01", "category": "cuisine_city", "query": "Find Italian restaurants in Seattle", "expect": {"route": "search", "search": true, "location": "Seattle", "cuisine": "italian", "ask_location": false}}
+{"id": "cuisine_city-02", "category": "cuisine_city", "query": "italian food in seattle?", "expect": {"route": "search", "search": true, "location": "Seattle", "cuisine": "italian", "ask_location": false}}
+{"id": "cuisine_city-03", "category": "cuisine_city", "query": "Where can I get sushi in Portland", "expect": {"route": "search", "search": true, "location": "Portland", "cuisine": "sushi", "ask_location": false}}
+{"id": "cuisine_city-04", "category": "cuisine_city", "query": "best tacos in Austin", "expect": {"route": "search", "search": true, "location": "Austin", "cuisine": "mexican", "ask_location": false}}
+{"id": "cuisine_city-05", "category": "cuisine_city", "query": "I want Thai food in Boston tonight", "expect": {"route": "search", "search": true, "location": "Boston", "cuisine": "thai", "ask_location": false}}
+{"id": "cuisine_city-06", "category": "cuisine_city", "query": "any good indian restaurants in Chicago?", "expect": {"route": "search", "search": true, "location": "Chicago", "cuisine": "indian", "ask_location": false}}
+{"id": "cuisine_city-07", "category": "cuisine_city", "query": "Recommend a Chinese place in San Francisco", "expect": {"route": "search", "search": true, "location": "San Francisco", "cuisine": "chinese", "ask_location": false}}
+{"id": "cuisine_city-08", "category": "cuisine_city", "query": "pizza in New York", "expect": {"route": "search", "search": true, "location": "New York", "cuisine": "pizza", "ask_location": false}}
+{"id": "cuisine_city-09", "category": "cuisine_city", "query": "Show me vegan restaurants in Los Angeles", "expect": {"route": "search", "search": true, "location": "Los Angeles", "cuisine": "vegan", "ask_location": false}}
+{"id": "cuisine_city-10", "category": "cuisine_city", "query": "ramen near Denver", "expect": {"route": "search", "search": true, "location": "Denver", "cuisine": "ramen", "ask_location": false}}
+{"id": "cuisine_city-11", "category": "cuisine_city", "query": "Korean BBQ in Atlanta", "expect": {"route": "search", "search": true, "location": "Atlanta", "cuisine": "korean", "ask_location": false}}
+{"id": "cuisine_city-12", "category": "cuisine_city", "query": "cheap mexican food in Phoenix", "expect": {"route": "search", "search": true, "location": "Phoenix", "cuisine": "mexican", "ask_location": false}}
+{"id": "cuisine_city-13", "category": "cuisine_city", "query": "Vietnamese pho in Houston", "expect": {"route": "search", "search": true, "location": "Houston", "cuisine": "vietnamese", "ask_location": false}}
+{"id": "cuisine_city-14", "category": "cuisine_city", "query": "French restaurants in Paris", "expect": {"route": "search", "search": true, "location": "Paris", "cuisine": "french", "ask_location": false}}
+{"id": "cuisine_city-15", "category": "cuisine_city", "query": "Japanese food in Tokyo", "expect": {"route": "search", "search": true, "location": "Tokyo", "cuisine": "japanese", "ask_location": false}}
+{"id": "cuisine_city-16", "category": "cuisine_city", "query": "Where to eat Greek food in Miami", "expect": {"route": "search", "search": true, "location": "Miami", "cuisine": "greek", "ask_location": false}}
+{"id": "cuisine_city-17", "category": "cuisine_city", "query": "seafood restaurants in Seattle", "expect": {"route": "search", "search": true, "location": "Seattle", "cuisine": "seafood", "ask_location": false}}
+{"id": "cuisine_city-18", "category": "cuisine_city", "query": "burgers in Nashville", "expect": {"route": "search", "search": true, "location": "Nashville", "cuisine": "burger", "ask_location": false}}
+{"id": "cuisine_city-19", "category": "cuisine_city", "query": "Find me a steakhouse in Dallas", "expect": {"route": "search", "search": true, "location": "Dallas", "cuisine": "steak", "ask_location": false}}
+{"id": "cuisine_city-20", "category": "cuisine_city", "query": "Ethiopian restaurants in Washington DC", "expect": {"route": "search", "search": true, "location": "Washington", "cuisine": "ethiopian", "ask_location": false}}
+{"id": "cuisine_city-21", "category": "cuisine_city", "query": "good italian restaurant in philadelphia please", "expect": {"route": "search", "search": true, "location": "Philadelphia", "cuisine": "italian", "ask_location": false}}
+{"id": "cuisine_city-22", "category": "cuisine_city", "query": "Thai restaurants in Minneapolis", "expect": {"route": "search", "search": true, "location": "Minneapolis", "cuisine": "thai", "ask_location": false}}
+{"id": "cuisine_city-23", "category": "cuisine_city", "query": "sushi places in san diego", "expect": {"route": "search", "search": true, "location": "San Diego", "cuisine": "sushi", "ask_location": false}}
+{"id": "cuisine_city-24", "category": "cuisine_city", "query": "Indian food in London", "expect": {"route": "search", "search": true, "location": "London", "cuisine": "indian", "ask_location": false}}
+{"id": "cuisine_city-25", "category": "cuisine_city", "query": "Mexican restaurants in San Antonio", "expect": {"route": "search", "search": true, "location": "San Antonio", "cuisine": "mexican", "ask_location": false}}
+{"id": "cuisine_city-26", "category": "cuisine_city", "query": "where can i find dim sum in Vancouver", "expect": {"route": "search", "search": true, "location": "Vancouver", "cuisine": "dim sum", "ask_location": false}}
+{"id": "cuisine_city-27", "category": "cuisine_city", "query": "pizza places in Chicago", "expect": {"route": "search", "search": true, "location": "Chicago", "cuisine": "pizza", "ask_location": false}}
+{"id": "cuisine_city-28", "category": "cuisine_city", "query": "Italian dinner spots in Boston", "expect": {"route": "search", "search": true, "location": "Boston", "cuisine": "italian", "ask_location": false}}
+{"id": "cuisine_city-29", "category": "cuisine_city", "query": "vegetarian restaurants in Berlin", "expect": {"route": "search", "search": true, "location": "Berlin", "cuisine": "vegetarian", "ask_location": false}}
+{"id": "cuisine_city-30", "category": "cuisine_city", "query": "Lebanese food in Montreal", "expect": {"route": "search", "search": true, "location": "Montreal", "cuisine": "lebanese", "ask_location": false}}
+{"id": "cuisine_city-31", "category": "cuisine_city", "query": "Find Chinese food in Toronto", "expect": {"route": "search", "search": true, "location": "Toronto", "cuisine": "chinese", "ask_location": false}}
+{"id": "cuisine_city-32", "category": "cuisine_city", "query": "I'm craving sushi in Seattle", "expect": {"route": "search", "search": true, "location": "Seattle", "cuisine": "sushi", "ask_location": false}}
+{"id": "cuisine_city-33", "category": "cuisine_city", "query": "any thai places in Portland?", "expect": {"route": "search", "search": true, "location": "Portland", "cuisine": "thai", "ask_location": false}}
+{"id": "cuisine_city-34", "category": "cuisine_city", "query": "recommend mexican restaurants in Denver", "expect": {"route": "search", "search": true, "location": "Denver", "cuisine": "mexican", "ask_location": false}}
+{"id": "cuisine_city-35", "category": "cuisine_city", "query": "Korean restaurants in Los Angeles", "expect": {"route": "search", "search": true, "location": "Los Angeles", "cuisine": "korean", "ask_location": false}}
+{"id": "cuisine_city-36", "category": "cuisine_city", "query": "italian resturants in seatle", "expect": {"route": "search", "search": true, "location": "Seattle", "cuisine": "italian", "ask_location": false}}
+{"id": "cuisine_city-37", "category": "cuisine_city", "query": "chinese resturant in bostn", "expect": {"route": "search", "search": true, "location": "Boston", "cuisine": "chinese", "ask_location": false}}
+{"id": "cuisine_city-38", "category": "cuisine_city", "query": "Where's good indian food in Austin", "expect": {"route": "search", "search": true, "location": "Austin", "cuisine": "indian", "ask_location": false}}
+{"id": "cuisine_city-39", "category": "cuisine_city", "query": "Spanish tapas in Madrid", "expect": {"route": "search", "search": true, "location": "Madrid", "cuisine": "spanish", "ask_location": false}}
+{"id": "cuisine_city-40", "category": "cuisine_city", "query": "Turkish restaurants in Istanbul", "expect": {"route": "search", "search": true, "location": "Istanbul", "cuisine": "turkish", "ask_location": false}}
+{"id": "cuisine_city-41", "category": "cuisine_city", "query": "Find a Vietnamese restaurant in Seattle", "expect": {"route": "search", "search": true, "location": "Seattle", "cuisine": "vietnamese", "ask_location": false}}
+{"id": "cuisine_city-42", "category": "cuisine_city", "query": "pizza in Naples", "expect": {"route": "search", "search": true, "location": "Naples", "cuisine": "pizza", "ask_location": false}}
+{"id": "cuisine_city-43", "category": "cuisine_city", "query": "Japanese restaurants in San Francisco", "expect": {"route": "search", "search": true, "location": "San Francisco", "cuisine": "japanese", "ask_location": false}}
+{"id": "cuisine_city-44", "category": "cuisine_city", "query": "I need vegan food in Portland", "expect": {"route": "search", "search": true, "location": "Portland", "cuisine": "vegan", "ask_location": false}}
+{"id": "cuisine_city-45", "category": "cuisine_city", "query": "barbecue in Kansas City", "expect": {"route": "search", "search": true, "location": "Kansas City", "cuisine": "barbecue", "ask_location": false}}
+{"id": "cuisine_city-46", "category": "cuisine_city", "query": "Thai food near Chicago", "expect": {"route": "search", "search": true, "location": "Chicago", "cuisine": "thai", "ask_location": false}}
+{"id": "cuisine_city-47", "category": "cuisine_city", "query": "Show me Italian places in Rome", "expect": {"route": "search", "search": true, "location": "Rome", "cuisine": "italian", "ask_location": false}}
+{"id": "cuisine_city-48", "category": "cuisine_city", "query": "Find sushi in Vancouver", "expect": {"route": "search", "search": true, "location": "Vancouver", "cuisine": "sushi", "ask_location": false}}
+{"id": "cuisine_city-49", "category": "cuisine_city", "query": "mediterranean food in Boston", "expect": {"route": "search", "search": true, "location": "Boston", "cuisine": "mediterranean", "ask_location": false}}
+{"id": "cuisine_city-50", "category": "cuisine_city", "query": "Can you find Indian restaurants in Seattle?", "expect": {"route": "search", "search": true, "location": "Seattle", "cuisine": "indian", "ask_location": false}}
+{"id": "cuisine_city-51", "category": "cuisine_city", "query": "Mexican food in Chicago", "expect": {"route": "search", "search": true, "location": "Chicago", "cuisine": "mexican", "ask_location": false}}
+{"id": "cuisine_city-52", "category": "cuisine_city", "query": "what are good chinese restaurants in Seattle", "expect": {"route": "search", "search": true, "location": "Seattle", "cuisine": "chinese", "ask_location": false}}
+{"id": "cuisine_city-53", "category": "cuisine_city", "query": "Hungry for ramen in Portland", "expect": {"route": "search", "search": true, "location": "Portland", "cuisine": "ramen", "ask_location": false}}
+{"id": "cuisine_city-54", "category": "cuisine_city", "query": "Recommend French restaurants in Montreal", "expect": {"route": "search", "search": true, "location": "Montreal", "cuisine": "french", "ask_location": false}}
+{"id": "cuisine_city-55", "category": "cuisine_city", "query": "Korean food in New York City", "expect": {"route": "search", "search": true, "location": "New York", "cuisine": "korean", "ask_location": false}}
+{"id": "city_only-01", "category": "city_only", "query": "restaurants in Seattle", "expect": {"route": "search", "search": true, "location": "Seattle", "cuisine": null, "ask_location": false}}
+{"id": "city_only-02", "category": "city_only", "query": "Where should I eat in Boston?", "expect": {"route": "search", "search": true, "location": "Boston", "cuisine": null, "ask_location": false}}
+{"id": "city_only-03", "category": "city_only", "query": "Find me a place to eat in Chicago", "expect": {"route": "search", "search": true, "location": "Chicago", "cuisine": null, "ask_location": false}}
+{"id": "city_only-04", "category": "city_only", "query": "good restaurants in Austin", "expect": {"route": "search", "search": true, "location": "Austin", "cuisine": null, "ask_location": false}}
+{"id": "city_only-05", "category": "city_only", "query": "dinner in Portland tonight", "expect": {"route": "search", "search": true, "location": "Portland", "cuisine": null, "ask_location": false}}
+{"id": "city_only-06", "category": "city_only", "query": "any restaurants in Denver?", "expect": {"route": "search", "search": true, "location": "Denver", "cuisine": null, "ask_location": false}}
+{"id": "city_only-07", "category": "city_only", "query": "lunch spots in San Francisco", "expect": {"route": "search", "search": true, "location": "San Francisco", "cuisine": null, "ask_location": false}}
+{"id": "city_only-08", "category": "city_only", "query": "Where can I get food in Miami", "expect": {"route": "search", "search": true, "location": "Miami", "cuisine": null, "ask_location": false}}
+{"id": "city_only-09", "category": "city_only", "query": "recommend a restaurant in Nashville", "expect": {"route": "search", "search": true, "location": "Nashville", "cuisine": null, "ask_location": false}}
+{"id": "city_only-10", "category": "city_only", "query": "brunch in New York", "expect": {"route": "search", "search": true, "location": "New York", "cuisine": null, "ask_location": false}}
+{"id": "city_only-11", "category": "city_only", "query": "places to eat in Toronto", "expect": {"route": "search", "search": true, "location": "Toronto", "cuisine": null, "ask_location": false}}
+{"id": "city_only-12", "category": "city_only", "query": "Find restaurants in Atlanta", "expect": {"route": "search", "search": true, "location": "Atlanta", "cuisine": null, "ask_location": false}}
+{"id": "city_only-13", "category": "city_only", "query": "food in Philadelphia", "expect": {"route": "search", "search": true, "location": "Philadelphia", "cuisine": null, "ask_location": false}}
+{"id": "city_only-14", "category": "city_only", "query": "What's good to eat in Minneapolis", "expect": {"route": "search", "search": true, "location": "Minneapolis", "cuisine": null, "ask_location": false}}
+{"id": "city_only-15", "category": "city_only", "query": "best restaurants in San Diego", "expect": {"route": "search", "search": true, "location": "San Diego", "cuisine": null, "ask_location": false}}
+{"id": "neighbourhood-01", "category": "neighbourhood", "query": "Italian food in Capitol Hill, Seattle", "expect": {"route": "search", "search": true, "location": "Capitol Hill", "cuisine": "italian", "ask_location": false}}
+{"id": "neighbourhood-02", "category": "neighbourhood", "query": "sushi in Ballard, Seattle", "expect": {"route": "search", "search": true, "location": "Ballard", "cuisine": "sushi", "ask_location": false}}
+{"id": "neighbourhood-03", "category": "neighbourhood", "query": "restaurants near Pike Place Market", "expect": {"route": "search", "search": true, "location": "Pike Place", "cuisine": null, "ask_location": false}}
+{"id": "neighbourhood-04", "category": "neighbourhood", "query": "Thai food in Fremont, Seattle", "expect": {"route": "search", "search": true, "location": "Fremont", "cuisine": "thai", "ask_location": false}}
+{"id": "neighbourhood-05", "category": "neighbourhood", "query": "pizza in Brooklyn", "expect": {"route": "search", "search": true, "location": "Brooklyn", "cuisine": "pizza", "ask_location": false}}
+{"id": "neighbourhood-06", "category": "neighbourhood", "query": "Mexican food in the Mission District, San Francisco", "expect": {"route": "search", "search": true, "location": "Mission", "cuisine": "mexican", "ask_location": false}}
+{"id": "neighbourhood-07", "category": "neighbourhood", "query": "restaurants in Back Bay, Boston", "expect": {"route": "search", "search": true, "location": "Back Bay", "cuisine": null, "ask_location": false}}
+{"id": "neighbourhood-08", "category": "neighbourhood", "query": "ramen in Little Tokyo, Los Angeles", "expect": {"route": "search", "search": true, "location": "Little Tokyo", "cuisine": "ramen", "ask_location": false}}
+{"id": "neighbourhood-09", "category": "neighbourhood", "query": "Chinese food in Chinatown, San Francisco", "expect": {"route": "search", "search": true, "location": "Chinatown", "cuisine": "chinese", "ask_location": false}}
+{"id": "neighbourhood-10", "category": "neighbourhood", "query": "cafes in the Pearl District, Portland", "expect": {"route": "search", "search": true, "location": "Pearl District", "cuisine": null, "ask_location": false}}
+{"id": "chat-01", "category": "chat", "query": "hi", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-02", "category": "chat", "query": "hello there", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-03", "category": "chat", "query": "thanks!", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-04", "category": "chat", "query": "thank you so much", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-05", "category": "chat", "query": "good morning", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-06", "category": "chat", "query": "who are you?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-07", "category": "chat", "query": "what can you do?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-08", "category": "chat", "query": "tell me a joke", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-09", "category": "chat", "query": "what's the weather like?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-10", "category": "chat", "query": "how are you today?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-11", "category": "chat", "query": "what is ramen?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-12", "category": "chat", "query": "how do you make pasta?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-13", "category": "chat", "query": "is sushi healthy?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-14", "category": "chat", "query": "what does umami mean?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-15", "category": "chat", "query": "what's the capital of France?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-16", "category": "chat", "query": "can you help me with my homework?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-17", "category": "chat", "query": "bye", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-18", "category": "chat", "query": "ok cool", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-19", "category": "chat", "query": "what is the difference between pho and ramen?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-20", "category": "chat", "query": "how many calories are in a pizza slice?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-21", "category": "chat", "query": "write me a poem", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-22", "category": "chat", "query": "what time is it?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-23", "category": "chat", "query": "who won the world cup?", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-24", "category": "chat", "query": "explain machine learning", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "chat-25", "category": "chat", "query": "you're great", "expect": {"route": "chat", "search": false, "location": null, "cuisine": null, "ask_location": false}}
+{"id": "no_location-01", "category": "no_location", "query": "find me sushi", "expect": {"route": "search", "search": false, "location": null, "cuisine": "sushi", "ask_location": true}}
+{"id": "no_location-02", "category": "no_location", "query": "I want italian food", "expect": {"route": "search", "search": false, "location": null, "cuisine": "italian", "ask_location": true}}
+{"id": "no_location-03", "category": "no_location", "query": "recommend a thai restaurant", "expect": {"route": "search", "search": false, "location": null, "cuisine": "thai", "ask_location": true}}
+{"id": "no_location-04", "category": "no_location", "query": "where can I get pizza?", "expect": {"route": "search", "search": false, "location": null, "cuisine": "pizza", "ask_location": true}}
+{"id": "no_location-05", "category": "no_location", "query": "best tacos near me", "expect": {"route": "search", "search": false, "location": null, "cuisine": "mexican", "ask_location": true}}
+{"id": "no_location-06", "category": "no_location", "query": "find restaurants", "expect": {"route": "search", "search": false, "location": null, "cuisine": null, "ask_location": true}}
+{"id": "no_location-07", "category": "no_location", "query": "I'm hungry, where should I eat?", "expect": {"route": "search", "search": false, "location": null, "cuisine": null, "ask_location": true}}
+{"id": "no_location-08", "category": "no_location", "query": "good vegan restaurants?", "expect": {"route": "search", "search": false, "location": null, "cuisine": "vegan", "ask_location": true}}
+{"id": "no_location-09", "category": "no_location", "query": "find a place for dinner", "expect": {"route": "search", "search": false, "location": null, "cuisine": null, "ask_location": true}}
+{"id": "no_location-10", "category": "no_location", "query": "indian food please", "expect": {"route": "search", "search": false, "location": null, "cuisine": "indian", "ask_location": true}}
+{"id": "no_location-11", "category": "no_location", "query": "show me chinese restaurants", "expect": {"route": "search", "search": false, "location": null, "cuisine": "chinese", "ask_location": true}}
+{"id": "no_location-12", "category": "no_location", "query": "ramen near me", "expect": {"route": "search", "search": false, "location": null, "cuisine": "ramen", "ask_location": true}}
+{"id": "no_location-13", "category": "no_location", "query": "where's a good burger place", "expect": {"route": "search", "search": false, "location": null, "cuisine": "burger", "ask_location": true}}
+{"id": "no_location-14", "category": "no_location", "query": "recommend somewhere for brunch", "expect": {"route": "search", "search": false, "location": null, "cuisine": null, "ask_location": true}}
+{"id": "no_location-15", "category": "no_location", "query": "Korean BBQ nearby", "expect": {"route": "search", "search": false, "location": null, "cuisine": "korean", "ask_location": true}}
