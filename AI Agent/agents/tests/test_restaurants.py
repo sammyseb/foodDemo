@@ -25,6 +25,7 @@ async def test_restaurants_from_the_models_own_search():
     assert result["trace"] == {
         "searched_by": "model",
         "model_tool_calls": [{"name": "structured_search", "args": {"location": "Seattle"}}],
+        "model_answer": "Try Real Place.",
     }
 
 

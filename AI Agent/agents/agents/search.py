@@ -133,6 +133,10 @@ class SearchAgent:
             for call in m.tool_calls
         ]
         searched_by = "model" if tool_messages else None
+        # The model's own reply before any safeguard search (for diagnosing evals).
+        model_answer = next(
+            (m.text for m in new_messages if isinstance(m, AIMessage) and not m.tool_calls and m.text), ""
+        )
 
         if not tool_messages:
             # The model answered without searching, so its answer may be
@@ -145,7 +149,11 @@ class SearchAgent:
             "response": response,
             "tool_outputs": [{"tool": m.name, "output": m.text} for m in tool_messages],
             "restaurants": restaurants_from(tool_messages),
-            "trace": {"searched_by": searched_by, "model_tool_calls": model_tool_calls},
+            "trace": {
+                "searched_by": searched_by,
+                "model_tool_calls": model_tool_calls,
+                "model_answer": model_answer[:500],
+            },
         }
 
     async def _search_without_model(

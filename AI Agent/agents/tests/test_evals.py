@@ -155,6 +155,7 @@ async def test_full_run_writes_reports_and_flags_regressions(tmp_path):
     assert overall["safeguard_rescues"] == 1
     assert overall["intent_accuracy"] == 1.0
     assert report["results"][1]["searched_by"] == "safeguard"
+    assert report["results"][1]["model_answer"] == "Where would you like to eat?"
     assert "| Tool-selection accuracy (model's own choice) | 75.0% |" in (out / "base.md").read_text()
 
     # A baseline that was better makes the run fail.
@@ -167,6 +168,13 @@ async def test_full_run_writes_reports_and_flags_regressions(tmp_path):
     )
     assert code == 1
     assert "tool_selection_accuracy fell from 100.0% to 75.0%" in (out / "next.md").read_text()
+
+
+def test_sample_spreads_over_categories():
+    cases = eval_run.load_dataset()
+    step = len(cases) / 12
+    sample = [cases[int(i * step)] for i in range(12)]
+    assert {c["category"] for c in sample} == {c["category"] for c in cases}
 
 
 def test_dataset_is_well_formed():

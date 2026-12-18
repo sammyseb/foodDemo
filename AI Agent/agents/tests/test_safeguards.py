@@ -59,7 +59,9 @@ async def test_no_place_on_first_question_asks_where():
     result = await agent.ainvoke([HumanMessage(content="I'm hungry, recommend something")], {})
     assert result["response"] == ASK_LOCATION_MESSAGE
     assert result["tool_outputs"] == [] and result["restaurants"] == []
-    assert result["trace"] == {"searched_by": None, "model_tool_calls": []}
+    assert result["trace"] == {
+        "searched_by": None, "model_tool_calls": [], "model_answer": "Here are some places: 1. Canlis, rating 4.5, $$$",
+    }
 
 
 async def test_follow_up_without_place_keeps_models_answer():

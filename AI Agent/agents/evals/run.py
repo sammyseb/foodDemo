@@ -61,6 +61,7 @@ async def run_case(graph, case: dict) -> dict[str, Any]:
         "entities": state.get("entities") or {},
         "searched_by": trace.get("searched_by"),
         "model_tool_calls": trace.get("model_tool_calls", []),
+        "model_answer": trace.get("model_answer", ""),
         "restaurants": [
             {k: r.get(k) for k in ("name", "address", "cuisine")} for r in state.get("restaurants") or []
         ],
@@ -128,10 +129,16 @@ def markdown_report(report: dict) -> str:
         if s["tool_selection"] == 0 or s["intent"] == 0 or s["tool_args"] == 0
     ]
     if misses:
-        lines += ["", "## Misses", "", "| Case | Question | Route | Model tool calls |", "|---|---|---|---|"]
+        lines += [
+            "", "## Misses", "",
+            "| Case | Question | Route | Model tool calls | Model's own reply |", "|---|---|---|---|---|",
+        ]
         for c, r, _ in misses[:40]:
             calls = "; ".join(f"{t['name']}({json.dumps(t['args'])})" for t in r["model_tool_calls"]) or "none"
-            lines.append(f"| {c['id']} | {c['query']} | {r['route']} | {calls.replace('|', '/')} |")
+            answer = " ".join((r.get("model_answer") or "").split())[:120]
+            lines.append(
+                f"| {c['id']} | {c['query']} | {r['route']} | {calls.replace('|', '/')} | {answer.replace('|', '/')} |"
+            )
     if report.get("regressions") is not None:
         lines += ["", "## Compared with baseline", ""]
         lines += [f"- ❌ {p}" for p in report["regressions"]] or ["- ✅ No regressions"]
@@ -147,6 +154,10 @@ async def main(argv: Optional[list[str]] = None, factory=None) -> int:
     parser = argparse.ArgumentParser(description="Run the restaurant agent evals.")
     parser.add_argument("--label", default=None, help="Name for this run (default: a timestamp)")
     parser.add_argument("--limit", type=int, default=None, help="Run only the first N questions")
+    parser.add_argument(
+        "--sample", type=int, default=None,
+        help="Run N questions spread evenly over the dataset (covers every category)",
+    )
     parser.add_argument("--category", action="append", help="Only these categories (repeatable)")
     parser.add_argument("--concurrency", type=int, default=1, help="Questions in parallel (default 1)")
     parser.add_argument("--baseline", type=Path, default=None, help="Compare with this baseline JSON")
@@ -162,7 +173,11 @@ async def main(argv: Optional[list[str]] = None, factory=None) -> int:
         factory = AgentFactory(settings)
     graph = create_agent_graph(factory.create_router(), factory.create_search(), factory.llm)
 
-    cases = load_dataset(args.dataset, args.category)[: args.limit]
+    cases = load_dataset(args.dataset, args.category)
+    if args.sample and args.sample < len(cases):
+        step = len(cases) / args.sample
+        cases = [cases[int(i * step)] for i in range(args.sample)]
+    cases = cases[: args.limit]
     started = datetime.now(timezone.utc)
     label = args.label or started.strftime("%Y%m%d-%H%M%S")
     print(f"Running {len(cases)} questions ({settings.llm_provider} / {model_name(settings)})...", flush=True)
