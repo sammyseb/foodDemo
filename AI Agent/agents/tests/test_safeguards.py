@@ -92,9 +92,16 @@ async def test_full_graph_never_shows_invented_answer():
 
 
 def test_entity_hint_asks_for_a_search_only_when_the_place_is_known():
-    with_place = SearchAgent._entity_hint({"location": "Seattle", "cuisine": "italian"})
-    assert with_place.startswith("Search for restaurants with the search tool now")
-    assert "location: Seattle" in with_place and "cuisine: italian" in with_place
+    assert SearchAgent._entity_hint({"location": "Seattle", "cuisine": "italian"}) == (
+        'Call the restaurant search tool now with location="Seattle", cuisine="italian", '
+        "then answer from its results."
+    )
+    assert SearchAgent._entity_hint({"location": "Denver"}) == (
+        'Call the restaurant search tool now with location="Denver", then answer from its results.'
+    )
+    assert SearchAgent._entity_hint({"location": "Boston", "price_range": "cheap"}).endswith(
+        "Preferences: price range: cheap."
+    )
 
     without_place = SearchAgent._entity_hint({"cuisine": "sushi"})
     assert "search tool" not in without_place and "No place was given" in without_place

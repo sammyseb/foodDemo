@@ -23,7 +23,7 @@ async def test_search_turn_calls_tool_and_returns_agent_answer():
     assert "Test Trattoria" in result["tool_outputs"][0]["output"]
     # The router's entities are passed on to the search agent as a hint.
     search_prompt = model.calls[1][-1].text
-    assert "cuisine: italian" in search_prompt and "location: Boston" in search_prompt
+    assert 'location="Boston"' in search_prompt and 'cuisine="italian"' in search_prompt
 
 
 async def test_chat_turn_skips_search():

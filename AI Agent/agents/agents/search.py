@@ -17,6 +17,10 @@ How to answer:
 1. If the user named a city, neighbourhood or address, CALL THE SEARCH TOOL
    FIRST, before writing anything. Pass the place as `location` and the food
    type, if any, as `cuisine` (e.g. location "Seattle", cuisine "italian").
+   With no food type, pass only `location`. This applies to every request,
+   including "best", "recommend" and "any good places" questions and famous
+   cities you think you know: your memory of restaurants is out of date, so
+   always search.
 2. If the user did NOT name a place, do not call the tool and do not guess a
    place (not even a well-known city). Ask which city or neighbourhood they
    mean.
@@ -219,7 +223,12 @@ class SearchAgent:
         # Phrased as an instruction: small models read a plain note of the
         # preferences as already handled and answered from memory instead.
         if entities.get("location"):
-            return "Search for restaurants with the search tool now, using " + ", ".join(parts) + "."
+            # A literal call to copy works better for small models than a description.
+            args = [f'{key}="{entities[key]}"' for key in ("location", "cuisine") if entities.get(key)]
+            extra = [f"{label}: {entities[key]}" for key, label in labels.items()
+                     if key not in ("location", "cuisine") and entities.get(key)]
+            hint = f"Call the restaurant search tool now with {', '.join(args)}, then answer from its results."
+            return hint + (f" Preferences: {', '.join(extra)}." if extra else "")
         return "Preferences so far: " + ", ".join(parts) + ". No place was given."
 
 
