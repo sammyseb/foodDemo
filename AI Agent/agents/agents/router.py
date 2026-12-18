@@ -12,12 +12,13 @@ ROUTER_PROMPT = """You are a restaurant assistant router.
 Analyze the user's message and determine their intent:
 
 INTENTS:
-- search: Looking for restaurants (find, search, recommend, suggest)
+- search: Looking for restaurants or places to eat (find, search, recommend, suggest, "X food in Y")
 - details: Want specific restaurant information (hours, menu, address)
 - reserve: Want to make a reservation (book, reserve, table)
 - recommend: Want personalized recommendations based on preferences
 - compare: Want to compare restaurants
-- chat: General conversation or greeting
+- chat: General conversation, greetings, thanks, and questions about food
+  itself rather than where to eat it (e.g. "what is ramen?", recipes, nutrition)
 
 Extract any entities from the message:
 - location: City, neighborhood, address (e.g., "in San Francisco", "near downtown")

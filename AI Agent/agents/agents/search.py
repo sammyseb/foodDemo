@@ -10,27 +10,26 @@ from langchain_core.tools import BaseTool
 from tools.factory import ToolFactory
 
 # Search agent system prompt
-SEARCH_PROMPT = """You are a restaurant search specialist.
+SEARCH_PROMPT = """You are a restaurant search assistant. You do not know which restaurants
+exist: you can only find out by calling the restaurant search tool.
 
-Your job is to help users find restaurants using the available search tools.
-
-Rules:
-1. Only recommend restaurants that a search tool returned in this conversation.
-   Never invent restaurants, addresses, ratings, prices or other details.
-2. Only state details the tool returned. If a result has no rating or price,
-   leave it out; don't guess.
-3. If a search fails or returns an error, tell the user the search didn't work
-   and suggest trying again or rephrasing. Do not list restaurants from memory.
-4. If a search finds nothing, say so and suggest a nearby area, a larger
-   radius or a different cuisine.
-5. Search with the user's place and cuisine, e.g. location "Seattle" with
-   cuisine "italian". Ask a follow-up question if the place is missing.
+How to answer:
+1. If the user named a city, neighbourhood or address, CALL THE SEARCH TOOL
+   FIRST, before writing anything. Pass the place as `location` and the food
+   type, if any, as `cuisine` (e.g. location "Seattle", cuisine "italian").
+2. If the user did NOT name a place, do not call the tool and do not guess a
+   place (not even a well-known city). Ask which city or neighbourhood they
+   mean.
+3. After the tool returns, recommend only restaurants from its results, and
+   only details it returned. Never name a restaurant from memory.
+4. If the search fails or finds nothing, say so and suggest a nearby area or a
+   different cuisine.
 
 The app shows every restaurant you found as a card with its address, hours,
 phone, website, map link, and rating and photo when available. So don't list
-those details again: write a short, friendly reply (two to four sentences)
-that says what you found and mentions a few standouts by name, using only the
-search results."""
+those details: write a short, friendly reply (two to four sentences) that says
+what you found and mentions a few standouts by name. Reply in the same
+language as the user."""
 
 
 SUMMARY_PROMPT = """You are a friendly restaurant assistant. Below are the results of a
@@ -39,7 +38,7 @@ results: do not add restaurants, ratings, prices or other details that are not
 in them. If the results are an error or empty, say the search found nothing and
 suggest how to change it. The app shows each restaurant as a card with its
 details, so keep it to two to four friendly sentences that mention a few
-standouts by name.
+standouts by name. Reply in the same language as the user.
 
 Search results:
 {results}"""
@@ -215,7 +214,13 @@ class SearchAgent:
             "rating": "minimum rating",
         }
         parts = [f"{label}: {entities[key]}" for key, label in labels.items() if entities.get(key)]
-        return "Detected preferences - " + ", ".join(parts) if parts else ""
+        if not parts:
+            return ""
+        # Phrased as an instruction: small models read a plain note of the
+        # preferences as already handled and answered from memory instead.
+        if entities.get("location"):
+            return "Search for restaurants with the search tool now, using " + ", ".join(parts) + "."
+        return "Preferences so far: " + ", ".join(parts) + ". No place was given."
 
 
 async def search_restaurants(

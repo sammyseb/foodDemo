@@ -117,7 +117,7 @@ class RuleModel(BaseChatModel):
             reply = AIMessage(content=json.dumps({"intent": "search" if is_food else "chat", "entities": entities}))
         elif isinstance(last, ToolMessage):
             reply = AIMessage(content="Try **Real Place**.")
-        elif "restaurant specialist" in system or "search specialist" in system:
+        elif "restaurant search assistant" in system:
             place = re.search(r" in ([A-Z][a-z]+)", user)
             if place and place.group(1) != "Boston":
                 reply = AIMessage(content="", tool_calls=[{"name": "structured_search", "args": {"location": place.group(1)}, "id": "c1"}])
