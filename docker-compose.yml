@@ -5,7 +5,7 @@
 #
 # Add `--profile ollama` to also run a local Ollama model server.
 
-name: fooddemo
+name: suave
 
 services:
   mcp:
