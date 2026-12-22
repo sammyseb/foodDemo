@@ -1,4 +1,4 @@
-# foodDemo
+# Suave
 
 A restaurant-finding chat assistant. Ask "Italian food in Seattle?" and an AI
 agent searches real restaurant data and answers with cards you can act on
@@ -392,7 +392,7 @@ the agent and the MCP server.
 On a Linux server with Docker and the compose plugin:
 
 ```bash
-git clone https://github.com/sammyseb/foodDemo.git && cd foodDemo
+git clone https://github.com/sammyseb/Suave.git && cd Suave
 cp .env.example .env    # set JWT_SECRET, the AI provider and its key
 scripts/deploy.sh       # build, start and health-check
 ```
